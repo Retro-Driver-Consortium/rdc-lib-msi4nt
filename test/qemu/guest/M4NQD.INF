@@ -1,0 +1,59 @@
+; SPDX-License-Identifier: MPL-2.0
+; M4NQD.INF - as M4NQ.INF, with KeepByDevice 1 as well: the quarantine keeps the image
+; by a device object of the driver's own, and DriverUnload stays set. For the
+; "-qdev" rows of test/qemu; in no release.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/23/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models,NTamd64
+
+[Models]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[Models.NTamd64]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[DestinationDirs]
+DefaultDestDir=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msgtest.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+DelReg=Inst.Del
+AddReg=Inst.Reg
+
+[Inst.Del]
+HKR,,Rebalance
+HKR,,SelfQuery
+
+[Inst.Reg]
+HKR,,RemoveQuarantine,0x00010001,1
+HKR,,KeepByDevice,0x00010001,1
+
+[Inst.Files]
+msgtest.sys
+
+[Inst.Services]
+AddService=msgtest,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgtest.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+Desc="msi4nt test device (edu, msgtest, quarantined at its removal, kept by a device object)"
+Disk="msi4nt test files"

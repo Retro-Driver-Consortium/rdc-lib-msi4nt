@@ -1,0 +1,82 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; msgsmp2.inf - installs msgsmp2.sys, the msi4nt sample driver built a second
+; time with its own copy of the library (MSGSMPL_SECOND: devices \\.\MSGSMPB<n>),
+; on a second test device beside one that msgsmpl.sys drives: QEMU's edu
+; (1234:11E8) or an Intel 82574L (8086:10D3). For msgsoak's two drivers
+; (docs/contributing/design/02-sample-drivers.md, section 6). Windows 2000 and
+; XP, and the amd64 build on XP x64. msginst.exe's instance argument chooses
+; the device.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/23/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models,NTamd64
+
+[Models]
+%DescEdu%=Inst,PCI\VEN_1234&DEV_11E8
+%DescNic%=Inst,PCI\VEN_8086&DEV_10D3
+
+; Windows XP x64 reads only a decorated models section.
+[Models.NTamd64]
+%DescEdu%=Inst,PCI\VEN_1234&DEV_11E8
+%DescNic%=Inst,PCI\VEN_8086&DEV_10D3
+
+[DestinationDirs]
+DefaultDestDir=12
+Msi4Hlpr.Files=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msi4hlpr.sys=1
+msgsmp2.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+
+[Inst.Files]
+msgsmp2.sys
+
+[Inst.Services]
+AddService=msgsmp2,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgsmp2.sys
+
+[Inst.NT]
+CopyFiles=Inst.Files,Msi4Hlpr.Files
+
+[Inst.NT.Services]
+AddService=msgsmp2,0x00000002,Svc
+AddService=msi4hlpr,0,Msi4Hlpr.Service
+
+[Inst.NTamd64]
+CopyFiles=Inst.Files
+
+[Inst.NTamd64.Services]
+AddService=msgsmp2,0x00000002,Svc
+
+[Msi4Hlpr.Files]
+msi4hlpr.sys
+
+[Msi4Hlpr.Service]
+ServiceType=1
+StartType=1
+ErrorControl=1
+ServiceBinary=%12%\msi4hlpr.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+DescEdu="msi4nt sample device (edu, msgsmp2)"
+DescNic="msi4nt sample device (Intel 82574L, msgsmp2)"
+Disk="msi4nt sample files"

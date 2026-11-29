@@ -1,0 +1,40 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Fragment: merge SourceDisksFiles/DestinationDirs and copy the helper sections
+; into the client's INF; add CopyFiles=Msi4Hlpr.Files to its x86 .NT install
+; section and AddService=msi4hlpr,0,Msi4Hlpr.Service to its .NT.Services.
+; Standalone: save this file as an INF, then on 32-bit NT run:
+; rundll32 setupapi.dll,InstallHinfSection DefaultInstall 132 .\msi4hlpr.inf
+; Reboot after installing the system-start service.
+
+[Version]
+Signature="$WINDOWS NT$"
+Provider=%Msi4Hlpr.Provider%
+
+[DefaultInstall.NT]
+CopyFiles=Msi4Hlpr.Files
+
+[DefaultInstall.NT.Services]
+AddService=msi4hlpr,0,Msi4Hlpr.Service
+
+[DestinationDirs]
+Msi4Hlpr.Files=12
+
+[SourceDisksNames]
+1="msi4nt helper"
+
+[SourceDisksFiles]
+msi4hlpr.sys=1
+
+[Msi4Hlpr.Files]
+msi4hlpr.sys
+
+[Msi4Hlpr.Service]
+DisplayName="msi4nt routine lookup helper"
+ServiceType=1
+StartType=1
+ErrorControl=1
+ServiceBinary=%12%\msi4hlpr.sys
+
+[Strings]
+Msi4Hlpr.Provider="Retro Driver Consortium"

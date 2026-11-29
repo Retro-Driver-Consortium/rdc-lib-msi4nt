@@ -1,0 +1,20 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Imports used by the classic sample, present on all four systems.
+HAL.dll!HalGetBusData
+HAL.dll!HalGetInterruptVector
+HAL.dll!HalTranslateBusAddress
+HAL.dll!KeStallExecutionProcessor
+HAL.dll!READ_PORT_UCHAR
+HAL.dll!WRITE_PORT_UCHAR
+HAL.dll!WRITE_PORT_ULONG
+ntoskrnl.exe!IoCompleteRequest
+ntoskrnl.exe!IoCreateDevice
+ntoskrnl.exe!IoCreateSymbolicLink
+ntoskrnl.exe!IoDeleteDevice
+ntoskrnl.exe!KeDelayExecutionThread
+ntoskrnl.exe!KeQuerySystemTime
+ntoskrnl.exe!READ_REGISTER_ULONG
+ntoskrnl.exe!RtlInitUnicodeString
+ntoskrnl.exe!SeSinglePrivilegeCheck
+ntoskrnl.exe!WRITE_REGISTER_ULONG

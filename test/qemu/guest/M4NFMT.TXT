@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NFMT.TXT: the commands of the "-fmt" rows (cmds in images.ini): the
+# test driver, which keeps its connection through msi4nt after its start,
+# over the test filter (TEST SCAFFOLDING: test/qemu/filter;
+# docs/contributing/build-and-test.md, "The test filter"). The driver
+# writes its checks and every PnP request it is sent to the debug console;
+# the filter's log follows each cell here:
+# 1. a stop cancelled by Windows: the filter is armed to fail one stop query
+#    and reports the state that has Windows stop and start the device; the
+#    driver gives its connection up at the query and takes it again at the
+#    cancel;
+# 2. a stop and a start with other resources: the filter is armed for the
+#    memory requirement and reports the state again; the requirement is
+#    changed once by the test driver itself, in the build of it these rows
+#    install, and not by the filter, which passes that request on unchanged
+#    (test/qemu/filter/m4nreq.h); the driver runs its whole start again on
+#    what the new start brings;
+# 3. a device set-power to D3 and one to D0, asked for by the filter with no
+#    system power request behind them;
+# 4. a stop and a start asked for with another interrupt: the driver narrows
+#    the interrupt requirement to one other interrupt, if the list it is
+#    shown allows one (m4nreq.h says which), and the filter reports the state
+#    once more.
+# m4nfltc waits twelve seconds after a report, for what Windows does on it.
+msginst c:\m4n\M4NFT.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+m4nfltc log
+m4nfltc arm stop
+m4nfltc report both
+m4nfltc log
+m4nfltc move mem
+m4nfltc report both
+cmd /c c:\m4n\M4NWAIT.BAT 15
+m4nfltc log
+m4nfltc power d3
+cmd /c c:\m4n\M4NWAIT.BAT 4
+m4nfltc power d0
+cmd /c c:\m4n\M4NWAIT.BAT 6
+m4nfltc log
+m4nfltc move irq other
+m4nfltc report both
+cmd /c c:\m4n\M4NWAIT.BAT 15
+m4nfltc log
+msginst -l "PCI\VEN_1234&DEV_11E8"

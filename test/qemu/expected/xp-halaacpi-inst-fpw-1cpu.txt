@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: MPL-2.0
+# xp-halaacpi-inst-fpw-1cpu: Windows XP Professional SP3, ?,
+# the HAL the base system was installed on.
+# Machine q35, 1 processor. The output of m4nqemu.py run xp-halaacpi-inst-fpw 1 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NFPW.TXT in place of the usual seven.
+# The last block is made by the script from the debug console's log: the test driver's
+# verdict lines, and as "rc=" the number of them that say FAIL.
+== msginst c:\m4n\M4NFS.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim not called, connect OK, path msi4nt
+run 1: route own line
+run 1: vector 183h, IRQL 7, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 0083
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== m4nfltc log
+filter: the filter is added to a device
+filter: pnp start: succeeded below; memory fea00000 length 100000, interrupt 21 (vector 183h, IRQL 7)
+rc=0
+== powercfg /hibernate on
+rc=0
+== m4nfltc arm qsys
+m4nfltc: arm qsys done
+rc=0
+== m4nfltc sleep hibernate
+m4nfltc: the system did not go to hibernate (error 0)
+m4nfltc: the system shows a dialog, "System Hibernation Failed"
+m4nfltc: it says: The device driver for the 'msi4nt sample device (edu, msgsmpl) over the test filter m4nflt' device is preventing the machine from entering hibernation. Please close all applications and try again. If the problem persists, you may need to update this driver.
+m4nfltc: the dialog is closed
+rc=1
+== m4nfltc log
+filter: power query system S4: FAILED BY THE FILTER, as armed (STATUS_UNSUCCESSFUL)
+filter: power set system S0: passed down
+filter: power set device D0: passed down
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim not called, connect OK, path msi4nt
+run 1: route own line
+run 1: vector 183h, IRQL 7, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 0083
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== m4nfltc arm qdev
+m4nfltc: arm qdev done
+rc=0
+== m4nfltc sleep hibernate
+m4nfltc: the system did not go to hibernate (error 0)
+m4nfltc: the system shows a dialog, "System Hibernation Failed"
+m4nfltc: it says: The device driver for the 'msi4nt sample device (edu, msgsmpl) over the test filter m4nflt' device is preventing the machine from entering hibernation. Please close all applications and try again. If the problem persists, you may need to update this driver.
+m4nfltc: the dialog is closed
+rc=1
+== m4nfltc log
+filter: power query system S4: passed down
+filter: power query device D3: FAILED BY THE FILTER, as armed (STATUS_UNSUCCESSFUL)
+filter: power set system S0: passed down
+filter: power set device D0: passed down
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim not called, connect OK, path msi4nt
+run 1: route own line
+run 1: vector 183h, IRQL 7, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 0083
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== m4nfltc power d3
+m4nfltc: power d3 done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 4
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: the driver made no run (21)
+RESULT ERROR
+rc=2
+== m4nfltc power d0
+m4nfltc: power d0 done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 4
+rc=0
+== m4nfltc log
+filter: the filter asks for a device set-power to D3 (PoRequestPowerIrp); no system power request is behind it
+filter: power set device D3: passed down
+filter: power: the set-power to D3 the filter asked for was completed, status 00000000
+filter: the filter asks for a device set-power to D0 (PoRequestPowerIrp); no system power request is behind it
+filter: power set device D0: passed down
+filter: power: the set-power to D0 the filter asked for was completed, status 00000000
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim not called, connect OK, path msi4nt
+run 1: route own line
+run 1: vector 183h, IRQL 7, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 0083
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== m4nfltc hold 20000
+m4nfltc: hold 20000 done
+rc=0
+== m4nfltc power d3
+m4nfltc: power d3 done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 4
+rc=0
+== msginst -r "PCI\VEN_1234&DEV_11E8"
+msginst: removing PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&11583659&0&28
+msginst: removed 1
+rc=0
+== m4nfltc log
+filter: the filter asks for a device set-power to D3 (PoRequestPowerIrp); no system power request is behind it
+filter: power set device D3: HELD BY THE FILTER, as armed, for up to 20000 ms
+filter: pnp query-remove: passed down
+filter: pnp remove: a device set-power is held here
+filter: power set device: let go because the removal arrived, passed down
+filter: power: the set-power to D3 the filter asked for was completed, status 00000000
+rc=0
+== msginst -s
+msginst: rescan 0
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 15
+rc=0
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: at bus 0, device 5, function 0: PCI Device
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&11583659&0&28 status 0180200a problem 0 service <msgsmpl>
+msginst: listed 1
+rc=0
+== m4nfltc log
+filter: the filter is added to a device
+filter: pnp start: succeeded below; memory fea00000 length 100000, interrupt 21 (vector 183h, IRQL 7)
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim not called, connect OK, path msi4nt
+run 1: route own line
+run 1: vector 183h, IRQL 7, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 0083
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== (host) debug console 403h: the test driver's verdict lines
+rc=0

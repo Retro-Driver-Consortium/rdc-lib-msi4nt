@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MPL-2.0
+# nt4-halmps-m4nbind: Windows NT Workstation 4.0 SP1,
+# a switched installation: HALMPS.DLL as system32\hal.dll and NTKRNLMP.EXE as system32\ntoskrnl.exe, written over the installed
+# files from the install medium, and the medium's own NTDLL.DLL, KERNEL32.DLL, WIN32K.SYS;
+# machine pc, 2 processor(s), each a socket of its own. The output of m4nprobe.py run halmps m4nbind must be these
+# command blocks, line for line; "rc=" is the exit code of the block's command.
+# Made by m4nprobe.py expect from one run.
+== processors
+NUMBER_OF_PROCESSORS 2
+rc=0
+== m4nload m4nbind System32\drivers\m4nbind.sys read
+m4nload: service manager: ok
+m4nload: service: ok
+m4nload: start: ok
+m4nload: open: ok
+m4nload: read: ok
+KeNumberProcessors 2
+bit 0: status 00000000, on processor 0 after {n} waits, local APIC id 0
+bit 1: status 00000000, on processor 1 after {n} waits, local APIC id 1
+bit 2 (past the count): status c000000d
+again: bit 0: status 00000000, on processor 0 after {n} waits, local APIC id 0
+end
+m4nload: stop: ok
+m4nload: delete: ok
+rc=0
+== m4nevt
+m4nevt: EventLog 6005 type 4 category 0
+m4nevt:   text: The Event log service was started.
+rc=0
+== (host) message boxes answered with Enter
+rc=0

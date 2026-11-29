@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: MPL-2.0
+# w2k-hal-q35-1cpu: Windows 2000 Professional SP4, hal.dll,
+# the HAL the base system was installed on.
+# Machine q35, 1 processor. The output of m4nqemu.py run w2k-hal-q35 1 must be these command
+# blocks, line for line; "*" stands for any text, "{n}" for a number; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# The interrupt Windows gives the device is not compared: on this HAL it changes from
+# one start to the next.
+# The refusal only: on this machine the INTx fallback receives at one start and not at
+# another (docs/contributing/build-and-test.md). From its route on, a fallback block
+# must be one of the two forms between "{{" and "}}" as a whole: 1000 of 1000 with
+# FALLBACK PASS and exit code 4, or the first trigger lost with FAIL and exit code 1.
+# No other pairing of counts, verdict and exit code matches. A MATCH of this file is a
+# check of the refusal; it is never a pass of the fallback.
+== msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: at bus 0, device 5, function 0: msi4nt sample device (edu, msgsmpl)
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\2&EBB567F&0&28 status 0180200a problem 0 service <msgsmpl>
+msginst: listed 1
+rc=0
+== msginfo
+Windows: 5.0 build 2195 Service Pack 4
+Start options: FASTDETECT
+HAL file: C:\WINNT\system32\hal.dll
+HAL: hal.dll
+HAL version: 5.00.2195.6655
+msi4nt: version 1, initialise OK, mode none
+Processors: 00000001
+00:00.0  8086:29c0  class 060000  -
+00:01.0  1013:00b8  class 030000  -
+00:05.0  1234:11e8  class 00ff00  MSI at 40h: 1 message(s), 64-bit
+00:1e.0  8086:7010  class 010180  -
+00:1f.0  8086:2918  class 060100  -
+00:1f.2  8086:2922  class 010601  MSI at 80h: 1 message(s), 64-bit
+00:1f.3  8086:2930  class 0c0500  -
+PCI functions: 7, with MSI or MSI-X: 2
+RESULT NONE
+rc=1
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+{{
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+||
+run 1: sent 1, delivered 0, lost 1, duplicate 0, late 0
+run 1: routine entries 0, with the device's cause 0, without 0
+run 1: latency not measured (clock {n} and {n} counts/s)
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FAIL
+rc=1
+}}
+== msgping /isa
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+{{
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+||
+run 1: sent 1, delivered 0, lost 1, duplicate 0, late 0
+run 1: routine entries 0, with the device's cause 0, without 0
+run 1: latency not measured (clock {n} and {n} counts/s)
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FAIL
+rc=1
+}}
+== msgping
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+{{
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+||
+run 1: sent 1, delivered 0, lost 1, duplicate 0, late 0
+run 1: routine entries 0, with the device's cause 0, without 0
+run 1: latency not measured (clock {n} and {n} counts/s)
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FAIL
+rc=1
+}}
+== msgping /nofallback
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path none
+run 1: route none
+run 1: disconnect not called, enable after clear (MSI found, MSI-X absent)
+RESULT FAIL
+rc=1

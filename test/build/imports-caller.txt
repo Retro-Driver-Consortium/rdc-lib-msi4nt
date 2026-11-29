@@ -1,0 +1,31 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Default x86 MSI4NT_CALLER_AFFINITY imports; no private system thread.
+HAL.dll!KeGetCurrentIrql
+HAL.dll!KfLowerIrql
+HAL.dll!KfRaiseIrql
+ntoskrnl.exe!ExAllocatePoolWithTag
+ntoskrnl.exe!ExFreePool
+ntoskrnl.exe!IoAllocateIrp
+ntoskrnl.exe!IoBuildDeviceIoControlRequest
+ntoskrnl.exe!IoConnectInterrupt
+ntoskrnl.exe!IoDisconnectInterrupt
+ntoskrnl.exe!IoFreeIrp
+ntoskrnl.exe!IoGetAttachedDeviceReference
+ntoskrnl.exe!IoGetDeviceObjectPointer
+ntoskrnl.exe!IoIsWdmVersionAvailable
+ntoskrnl.exe!IofCallDriver
+ntoskrnl.exe!KeInitializeEvent
+ntoskrnl.exe!KeQueryInterruptTime
+ntoskrnl.exe!KeQuerySystemTime
+ntoskrnl.exe!KeSetEvent
+ntoskrnl.exe!KeSynchronizeExecution
+ntoskrnl.exe!KeWaitForSingleObject
+ntoskrnl.exe!MmMapIoSpace
+ntoskrnl.exe!MmUnmapIoSpace
+ntoskrnl.exe!ObfDereferenceObject
+ntoskrnl.exe!RtlInitUnicodeString
+ntoskrnl.exe!ZwClose
+ntoskrnl.exe!ZwCreateKey
+ntoskrnl.exe!ZwOpenKey
+ntoskrnl.exe!ZwSetValueKey

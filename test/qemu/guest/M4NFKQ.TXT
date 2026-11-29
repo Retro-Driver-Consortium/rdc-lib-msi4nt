@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NFKQ.TXT: the commands of the "-fkq" rows (cmds in images.ini): the
+# samples' driver, built with its trace, over the test filter (TEST
+# SCAFFOLDING: test/qemu/filter; docs/contributing/build-and-test.md, "The
+# test filter"), and a removal query while a run keeps its connection
+# across a sleep (design record 02, section 6.2). Runs that ask for the
+# keep-connection mode are left running in the background (m4nfltc
+# keeprun); the filter sends the device to D3, and the run in progress
+# keeps its connection and waits for D0; then the device is disabled
+# (m4nfltc disable), which has Windows send IRP_MN_QUERY_REMOVE_DEVICE with
+# the function out of D0. The driver must refuse the query (the disable is
+# answered with a veto), touch no register and end nothing; after the
+# filter's D0 the run re-arms, goes on to its last trigger and passes, and
+# the next run is as ever. The batch waits 240 s for the background run
+# after the D0: on a busy host its 100000 triggers took more than 90 s.
+msginst c:\m4n\M4NFS.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msgping /own
+m4nfltc log
+m4nfltc bg c:\m4n\keep.txt m4nfltc keeprun 20
+cmd /c c:\m4n\M4NWAIT.BAT 3
+m4nfltc power d3
+cmd /c c:\m4n\M4NWAIT.BAT 4
+m4nfltc disable "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+m4nfltc power d0
+cmd /c c:\m4n\M4NWAIT.BAT 240
+cmd /c type c:\m4n\keep.txt
+m4nfltc log
+msginst -l "PCI\VEN_1234&DEV_11E8"
+msgping /own

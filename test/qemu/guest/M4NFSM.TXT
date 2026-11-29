@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NFSM.TXT: the commands of the "-fsm" rows (cmds in images.ini): the
+# samples' driver, built with its trace, over the test filter (TEST
+# SCAFFOLDING: test/qemu/filter; docs/contributing/build-and-test.md, "The
+# test filter"). Five cells, each followed by the filter's log of what it
+# was sent and by a run:
+# 1. a stop cancelled by Windows: the filter is armed to fail one stop query
+#    and reports the state that has Windows stop and start the device;
+# 2. a removal cancelled by Windows, the query failed by the filter: armed
+#    for one removal query, then a disable;
+# 3. the same with nothing armed and a handle held open and idle by
+#    "msgping /hold" during the disable;
+# 4. a stop and a start with other resources: the filter is armed for the
+#    memory requirement ("anywhere below where it is now") and reports the
+#    state again; the requirement is changed once by the samples' driver
+#    itself, in the build of it these rows install, and not by the filter,
+#    which passes that request on unchanged (test/qemu/filter/m4nreq.h);
+# 5. the same asked for the interrupt: the driver narrows the interrupt
+#    requirement to one other interrupt, if the list it is shown allows
+#    one (m4nreq.h says which), and the filter reports the state once more.
+# m4nfltc waits twelve seconds after a report, for what Windows does on it.
+msginst c:\m4n\M4NFS.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msgping /own
+m4nfltc log
+m4nfltc arm stop
+m4nfltc report both
+m4nfltc log
+msgping /own
+m4nfltc arm remove
+m4nfltc disable "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+msgping /own
+m4nfltc bg c:\m4n\hold.txt msgping /hold:30
+cmd /c c:\m4n\M4NWAIT.BAT 6
+m4nfltc disable "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+cmd /c c:\m4n\M4NWAIT.BAT 32
+cmd /c type c:\m4n\hold.txt
+msgping /own
+m4nfltc move mem
+m4nfltc report both
+m4nfltc log
+msgping /own
+msgping /isa
+msgping
+m4nfltc move irq other
+m4nfltc report both
+m4nfltc log
+msgping /own
+msgping
+msginst -l "PCI\VEN_1234&DEV_11E8"

@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: MPL-2.0
+# w2k-halmacpi-soak-2cpu: Windows 2000 Professional SP4, ?,
+# the HAL the base system was installed on.
+# Machine pc, 2 processors. The output of m4nqemu.py run w2k-halmacpi-soak 2 must be these command
+# blocks, line for line; "*" stands for any text, "{n}" for a number; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NSOAKP.TXT in place of the usual seven.
+== msginst c:\m4n\msgsmp2.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10" "&30"
+msginst: PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&267A616A&0&30
+msginst: installed on 1
+rc=0
+== msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10" "&28"
+msginst: PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&267A616A&0&28
+msginst: installed on 1
+rc=0
+== msginst -d 0 5 0
+msginst: location  bus 0, device 5, function 0 (PCI bus 0, device 5, function 0)
+msginst: name      msi4nt sample device (edu, msgsmpl)
+msginst: class     <System>, PCI class code 00ff00
+msginst: driver    service <msgsmpl>, status 0180600a, problem 0
+msginst: instance  PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&267A616A&0&28
+msginst: disable (global) done
+msginst: now: NOT STARTED (status 01806400), problem 22: disabled
+rc=0
+== msginst -e 0 5 0
+msginst: location  bus 0, device 5, function 0 (PCI bus 0, device 5, function 0)
+msginst: name      msi4nt sample device (edu, msgsmpl)
+msginst: class     <System>, PCI class code 00ff00
+msginst: driver    service <msgsmpl>, status 01806400, problem 22
+msginst: instance  PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&267A616A&0&28
+msginst: enable (global) done
+msginst: enable (this hardware profile) done
+msginst: now: STARTED (status 0180600a)
+rc=0
+== msgsoak /own /r:5 /n:10000 /second
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 81h, IRQL 7, level, shared
+soak: 5 rounds of 10000 triggers, source own, gap 100 ms, second connect
+round 1: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 1: a second connect on the same function: IN_USE
+round 1: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 2: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 2: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 3: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 3: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 4: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 4: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 5: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 5: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+total: 5 rounds, sent 50000, delivered 50000, lost 0, duplicate 0, late 0, without a cause 0
+latency: *
+rate: *
+target: vector 81h, LAPIC ID 0, processor 0 in every round
+RESULT PASS
+rc=0
+== msgsoak /own /r:4 /n:5000 /cycle
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 81h, IRQL 7, level, shared
+soak: 4 rounds of 5000 triggers, source own, gap 100 ms, a cycle between rounds
+round 1: sent 5000, delivered 5000, lost 0, duplicate 0, late 0, without a cause 0
+round 1: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+cycle 1: disabled and enabled; MSGSMPL0 answers again at the same location
+round 2: sent 5000, delivered 5000, lost 0, duplicate 0, late 0, without a cause 0
+round 2: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+cycle 2: disabled and enabled; MSGSMPL0 answers again at the same location
+round 3: sent 5000, delivered 5000, lost 0, duplicate 0, late 0, without a cause 0
+round 3: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+cycle 3: disabled and enabled; MSGSMPL0 answers again at the same location
+round 4: sent 5000, delivered 5000, lost 0, duplicate 0, late 0, without a cause 0
+round 4: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+total: 4 rounds, sent 20000, delivered 20000, lost 0, duplicate 0, late 0, without a cause 0
+latency: *
+rate: *
+target: vector 81h, LAPIC ID 0, processor 0 in every round
+cycles: 3 asked, 0 refused, 0 not back
+RESULT PASS
+rc=0
+== msgsoak /own /r:3 /n:10000 /load
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 81h, IRQL 7, level, shared
+soak: 3 rounds of 10000 triggers, source own, gap 100 ms, disk load
+round 1: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 1: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 2: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 2: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 3: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 3: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+total: 3 rounds, sent 30000, delivered 30000, lost 0, duplicate 0, late 0, without a cause 0
+latency: *
+rate: *
+target: vector 81h, LAPIC ID 0, processor 0 in every round
+load: {n} writes and reads of 64 KB compared, 0 errors
+RESULT PASS
+rc=0
+== msgsoak /own /b:isa /r:3 /n:10000 /two
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 81h, IRQL 7, level, shared
+device MSGSMPB0: 00:06.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 81h, IRQL 7, level, shared
+drivers: MSGSMPL0 with library version 1, MSGSMPB0 with library version 1 (two copies of one version)
+soak: on two devices, 3 rounds of 10000 triggers, source own (the second driver isa), gap 100 ms, second connect
+MSGSMPL round 1: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+MSGSMPL round 1: a second connect on the same function: IN_USE
+MSGSMPL round 1: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+MSGSMPL round 2: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+MSGSMPL round 2: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+MSGSMPL round 3: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+MSGSMPL round 3: vector 81h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+MSGSMPB round 1: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+MSGSMPB round 1: a second connect on the same function: IN_USE
+MSGSMPB round 1: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+MSGSMPB round 2: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+MSGSMPB round 2: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+MSGSMPB round 3: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+MSGSMPB round 3: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+MSGSMPL total: 3 rounds, sent 30000, delivered 30000, lost 0, duplicate 0, late 0, without a cause 0
+MSGSMPL latency: *
+MSGSMPL rate: *
+MSGSMPL target: vector 81h, LAPIC ID 0, processor 0 in every round
+MSGSMPB total: 3 rounds, sent 30000, delivered 30000, lost 0, duplicate 0, late 0, without a cause 0
+MSGSMPB latency: *
+MSGSMPB rate: *
+MSGSMPB target: vector 51h, LAPIC ID 0, processor 0 in every round
+pair: the two drivers' rounds overlapped for {n} ms
+RESULT PASS
+rc=0

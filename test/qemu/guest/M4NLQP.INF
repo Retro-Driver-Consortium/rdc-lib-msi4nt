@@ -1,0 +1,61 @@
+; SPDX-License-Identifier: MPL-2.0
+; M4NLQP.INF - installs the test driver msgtest.sys on QEMU's edu device with the
+; driver key's values for a lifecycle leg (the values are listed at the top of
+; src/samples/msgtest/msgtest.c): SelfQuery 1, the work of the stop
+; query and of its cancel run once by the driver at the end of its start. On a PIC-mode HAL (ExpectPic 1):
+; every connect must be refused, and the legs then have no connection to work on.
+; For the lifecycle rows of test/qemu; in no release.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/23/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models,NTamd64
+
+[Models]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[Models.NTamd64]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[DestinationDirs]
+DefaultDestDir=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msgtest.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+DelReg=Inst.Del
+AddReg=Inst.Reg
+
+[Inst.Del]
+HKR,,Rebalance
+
+[Inst.Reg]
+HKR,,SelfQuery,0x00010001,1
+HKR,,ExpectPic,0x00010001,1
+
+[Inst.Files]
+msgtest.sys
+
+[Inst.Services]
+AddService=msgtest,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgtest.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+Desc="msi4nt test device (edu, msgtest, the stop query and its cancel)"
+Disk="msi4nt test files"

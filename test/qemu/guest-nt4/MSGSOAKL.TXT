@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+# MSGSOAKL.TXT: the msgsoak command line of NT 4.0's soak cell "msgsoakl"
+# (nt4.ini; m4nprobe.py; design record 02, section 6): the soak of section
+# 2.3's length, ten minutes of rounds of 10000 triggers, with the disk load.
+# Run without an expected file: the number of rounds that fit in ten
+# minutes differs from run to run. m4nnt3.py's cell of the same name runs
+# it on NT 3.5, 3.51 and 3.1 (design record 02, section 6.6).
+msgsoak /own /m:10 /load

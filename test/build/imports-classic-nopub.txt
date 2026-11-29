@@ -1,0 +1,28 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; imports-classic-nopub.txt - exact imports of the classic x86 image.
+; One image serves NT 3.1 through 4.0 (design record 15).
+; test/build/run.cmd holds both C and C++ images to this list.
+HAL.dll!KeGetCurrentIrql
+HAL.dll!KeLowerIrql
+HAL.dll!KeRaiseIrql
+ntoskrnl.exe!ExAllocatePool
+ntoskrnl.exe!ExFreePool
+ntoskrnl.exe!IoConnectInterrupt
+ntoskrnl.exe!IoDisconnectInterrupt
+ntoskrnl.exe!KeGetCurrentThread
+ntoskrnl.exe!KeInitializeEvent
+ntoskrnl.exe!KeNumberProcessors
+ntoskrnl.exe!KeSetEvent
+ntoskrnl.exe!KeSynchronizeExecution
+ntoskrnl.exe!KeWaitForSingleObject
+ntoskrnl.exe!MmIsAddressValid
+ntoskrnl.exe!MmMapIoSpace
+ntoskrnl.exe!MmUnmapIoSpace
+ntoskrnl.exe!NtSetInformationThread
+ntoskrnl.exe!ObDereferenceObject
+ntoskrnl.exe!ObReferenceObjectByPointer
+ntoskrnl.exe!PsCreateSystemThread
+ntoskrnl.exe!PsTerminateSystemThread
+ntoskrnl.exe!PsThreadType
+ntoskrnl.exe!ZwClose

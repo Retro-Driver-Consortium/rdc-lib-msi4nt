@@ -1,0 +1,51 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; msgguids.inf - installs msgguidt.sys, the developer guide's example
+; driver with the edu device's routines (src/samples/guide/test/gdtest.h), on QEMU's
+; edu test device, for the project's own test machines (2000, XP).
+; GtMode 1: src/samples/guide/test/gdtest.h stops the device and leaves it stopped.
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/23/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models
+
+[Models]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[DestinationDirs]
+DefaultDestDir=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msgguidt.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+AddReg=Inst.Reg
+
+[Inst.Reg]
+HKR,,GtMode,0x00010001,1
+
+[Inst.Files]
+msgguidt.sys
+
+[Inst.Services]
+AddService=msgguidt,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgguidt.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+Desc="msi4nt developer guide example (edu, stop test)"
+Disk="msi4nt test files"

@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: MPL-2.0
+# xp-halmps-inst-legacy-2cpu: Windows XP Professional SP3, halmps.dll,
+# the HAL the base system was installed on.
+# Machine q35, no ACPI tables, 2 processors, each a socket of its own. The output of m4nqemu.py run xp-halmps-inst-legacy 2 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NHIGH.TXT in place of the usual seven.
+# The last block is made by the script from the debug console's log: the test driver's
+# verdict lines, and as "rc=" the number of them that say FAIL.
+== msginst c:\m4n\msgtest.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: at bus 0, device 5, function 0: msi4nt test device (edu, msgtest)
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\2&EBB567F&0&28 status 0180200a problem 0 service <msgtest>
+msginst: listed 1
+rc=0
+== msginfo
+Windows: 5.1 build 2600 Service Pack 3
+Start options: NOEXECUTE=OPTIN  FASTDETECT
+HAL file: C:\WINDOWS\system32\hal.dll
+HAL: halmps.dll
+HAL version: 5.1.2600.5512 (xpsp.080413-2111)
+msi4nt: version 1, initialise OK, mode fake IRQ
+Processors: 00000003
+00:00.0  8086:29c0  class 060000  -
+00:01.0  1234:1111  class 030000  -
+00:05.0  1234:11e8  class 00ff00  MSI at 40h: 1 message(s), 64-bit, ENABLED
+00:1e.0  8086:7010  class 010180  -
+00:1f.0  8086:2918  class 060100  -
+00:1f.2  8086:2922  class 010601  MSI at 80h: 1 message(s), 64-bit
+00:1f.3  8086:2930  class 0c0500  -
+PCI functions: 7, with MSI or MSI-X: 2
+RESULT USABLE
+rc=0
+== (host) debug console E9h: the test driver's verdict lines
+MT: history-read PASS
+MT: query PASS
+MT: bad-version PASS
+MT: bad-count PASS
+MT: bad-info PASS
+MT: pin-shared-refused PASS
+MT: intx-fallback PASS
+MT: connect PASS
+MT: msi-enabled PASS
+MT: msi-ping PASS
+MT: second-connect-in-use PASS
+MT: uninit-while-connected-in-use PASS
+MT: rearm PASS
+MT: disconnect PASS
+MT: msi-disabled PASS
+MT: no-isr-after-disconnect PASS
+MT: cycles PASS
+MT: target-probe-tells-unbound PASS
+MT: target-caller-bound-before PASS
+MT: target-connect-on-highest PASS
+MT: target-delivered-on-highest PASS
+MT: target-rearm PASS
+MT: target-run PASS
+MT: target-disconnect PASS
+MT: target-caller-affinity-unchanged PASS
+MT: target-probe-tells-reverted PASS
+MT: reject-disconnect-config-access PASS
+MT: reject-disconnect-info-and-object-kept PASS
+MT: reject-disconnect-msi-off PASS
+MT: reject-disconnect-uninitialize-in-use PASS
+MT: reject-disconnect-second-connect-in-use PASS
+MT: reject-disconnect-refused-again PASS
+MT: reject-disconnect-rearm-delivers PASS
+MT: reject-disconnect-retry-disconnect PASS
+MT: reject-disconnect-msi-off-after PASS
+MT: reject-disconnect-uninitialize-then-ok PASS
+MT: own-thread-four-calls-refused PASS
+MT: own-thread-answers-afterwards PASS
+MT: own-thread-disconnect PASS
+MT: own-thread-uninitialize-then-ok PASS
+MT: connect-for-remove PASS
+MT: history-refusals PASS
+MT: history-read PASS
+rc=0

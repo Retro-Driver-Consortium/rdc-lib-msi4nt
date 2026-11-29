@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NFPW.TXT: the commands of the "-fpw" rows (cmds in images.ini): the
+# samples' driver, built with its trace, over the test filter (TEST
+# SCAFFOLDING: test/qemu/filter; docs/contributing/build-and-test.md, "The
+# test filter"), and the power requests. Each cell is followed by the
+# filter's log and by a run:
+# 1. a system power query that fails: the filter is armed for one, and the
+#    system is asked to hibernate, not forced;
+# 2. a device power query that fails: the same, armed for the query the
+#    samples' driver sends its own device when the system asks;
+# 3. a device set-power to D3 and one to D0 asked for by the filter itself,
+#    with no system power request behind them, and a run asked for between;
+# 4. a removal while a device set-power is pending: the filter holds the
+#    next set-power to D3 for up to twenty seconds and asks for one, and the
+#    device is removed (msginst -r) while it is held; then the device is
+#    found again and run.
+msginst c:\m4n\M4NFS.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msgping /own
+m4nfltc log
+powercfg /hibernate on
+m4nfltc arm qsys
+m4nfltc sleep hibernate
+m4nfltc log
+msgping /own
+m4nfltc arm qdev
+m4nfltc sleep hibernate
+m4nfltc log
+msgping /own
+m4nfltc power d3
+cmd /c c:\m4n\M4NWAIT.BAT 4
+msgping /own
+m4nfltc power d0
+cmd /c c:\m4n\M4NWAIT.BAT 4
+m4nfltc log
+msgping /own
+m4nfltc hold 20000
+m4nfltc power d3
+cmd /c c:\m4n\M4NWAIT.BAT 4
+msginst -r "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+msginst -s
+cmd /c c:\m4n\M4NWAIT.BAT 15
+msginst -l "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+msgping /own

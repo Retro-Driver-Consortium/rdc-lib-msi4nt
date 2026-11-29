@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NQ3.TXT: the commands of the "-q3" rows (cmds in images.ini): the test driver's
+# build with the roll-back leg and the EOI leg of the roadmap's question Q3
+# (M4NQ3.INF), which it runs at its start, inside the installation, and writes to
+# the debug console; the device node's state after it.
+msginst c:\m4n\M4NQ3.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"

@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: MPL-2.0
+# w2k-hal-fsm-1cpu: Windows 2000 Professional SP4, ?,
+# the HAL the base system was installed on.
+# Machine pc, 1 processor. The output of m4nqemu.py run w2k-hal-fsm 1 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NFSM.TXT in place of the usual seven.
+# The last block is made by the script from the debug console's log: the test driver's
+# verdict lines, and as "rc=" the number of them that say FAIL.
+# The interrupt Windows gives the device is not compared: on this HAL it changes from
+# one start to the next.
+== msginst c:\m4n\M4NFS.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+== m4nfltc log
+filter: the filter is added to a device
+filter: pnp start: succeeded below; memory fea00000 length 100000, interrupt 11 (vector 3bh, IRQL 16)
+rc=0
+== m4nfltc arm stop
+m4nfltc: arm stop done
+rc=0
+== m4nfltc report both
+m4nfltc: report both done, and 12 s waited
+rc=0
+== m4nfltc log
+filter: the filter asks Windows to query the device state (IoInvalidateDeviceState)
+filter: pnp query-pnp-device-state: answered by the filter: failed resource-requirements-changed
+filter: pnp query-stop: FAILED BY THE FILTER, as armed (STATUS_UNSUCCESSFUL)
+filter: pnp cancel-stop: passed down
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+== m4nfltc arm remove
+m4nfltc: arm remove done
+rc=0
+== m4nfltc disable "PCI\VEN_1234&DEV_11E8"
+m4nfltc: disable PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\2&EBB567F&0&28: the removal was vetoed (configuration manager code 23)
+rc=1
+== m4nfltc log
+filter: pnp query-remove: FAILED BY THE FILTER, as armed (STATUS_UNSUCCESSFUL)
+filter: pnp cancel-remove: passed down
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+== m4nfltc bg c:\m4n\hold.txt msgping /hold:30
+m4nfltc: started and left running, its output in c:\m4n\hold.txt
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 6
+rc=0
+== m4nfltc disable "PCI\VEN_1234&DEV_11E8"
+m4nfltc: disable PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\2&EBB567F&0&28: the removal was vetoed (configuration manager code 23)
+rc=1
+== m4nfltc log
+filter: pnp query-remove: passed down
+filter: pnp cancel-remove: passed down
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 32
+rc=0
+== cmd /c type c:\m4n\hold.txt
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+hold: the handle is kept open for 30 s; no run is made
+hold: 30 s over; the driver still answers through the handle
+RESULT HELD
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+== m4nfltc move mem
+m4nfltc: move mem done
+rc=0
+== m4nfltc report both
+m4nfltc: report both done, and 12 s waited
+rc=0
+== m4nfltc log
+filter: the filter asks Windows to query the device state (IoInvalidateDeviceState)
+filter: pnp query-pnp-device-state: answered by the filter: failed resource-requirements-changed
+filter: pnp query-stop: passed down
+filter: pnp filter-resource-requirements: changed by the function driver above the filter (msgsmpl, test build): memory only below fea00000 (2 descriptor(s))
+filter: pnp stop: passed down
+filter: pnp start: succeeded below; memory fe900000 length 100000, interrupt 11 (vector 3bh, IRQL 16)
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+== msgping /isa
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+== msgping
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+== m4nfltc move irq other
+m4nfltc: move irq done
+rc=0
+== m4nfltc report both
+m4nfltc: report both done, and 12 s waited
+rc=0
+== m4nfltc log
+filter: the filter asks Windows to query the device state (IoInvalidateDeviceState)
+filter: pnp query-pnp-device-state: answered by the filter: failed resource-requirements-changed
+filter: pnp query-stop: passed down
+filter: pnp filter-resource-requirements: the list offers interrupt 0 to 255
+filter: pnp filter-resource-requirements: changed by the function driver above the filter (msgsmpl, test build): interrupt 10 only (1 descriptor(s))
+filter: pnp stop: passed down
+filter: pnp start: succeeded below; memory fe900000 length 100000, interrupt 11 (vector 3bh, IRQL 16)
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+== msgping
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+run 1: claim not called, connect HAL_UNSUPPORTED, path INTx fallback
+run 1: route INTx fallback
+run 1: vector *, IRQL *, affinity 00000001, run on processor 0
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: at bus 0, device 5, function 0: msi4nt sample device (edu, msgsmpl) over the test filter m4nflt
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\2&EBB567F&0&28 status 0180200a problem 0 service <msgsmpl>
+msginst: listed 1
+rc=0
+== (host) debug console 403h: the test driver's verdict lines
+rc=0

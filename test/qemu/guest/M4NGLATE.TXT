@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NGLATE.TXT: the commands of the "-glate" rows (cmds in images.ini): as
+# M4NGONE.TXT, with the test driver installed by M4NFGL.INF, which leaves its final
+# teardown to the removal that follows the surprise removal.
+msginst c:\m4n\M4NFGL.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+cmd /c c:\m4n\M4NUNPL.BAT 10
+m4nfltc cut gone
+cmd /c c:\m4n\M4NWAIT.BAT 5
+msginst -s
+cmd /c c:\m4n\M4NWAIT.BAT 20
+m4nfltc log
+msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst -q msgtest

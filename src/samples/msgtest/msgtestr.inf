@@ -1,0 +1,82 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; msgtestr.inf - installs msgtest.sys on QEMU's rocker device (1B36:0006, MSI-X
+; only, no INTx pin) with the ISA-claim strategy of design record 05,
+; section 6 (Isa 1; IsaOrder, REG_BINARY, the candidate IRQs in order, absent for
+; the library's default order; IsaQuiet, the listen in milliseconds).
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/23/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models,NTamd64
+
+[Models]
+%Desc%=Inst,PCI\VEN_1B36&DEV_0006
+
+; Windows XP x64 and Server 2003 x64 read only a decorated models section.
+[Models.NTamd64]
+%Desc%=Inst,PCI\VEN_1B36&DEV_0006
+
+[DestinationDirs]
+DefaultDestDir=12
+Msi4Hlpr.Files=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msi4hlpr.sys=1
+msgtest.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+AddReg=Inst.Reg
+
+[Inst.Reg]
+HKR,,Isa,0x00010001,1
+
+[Inst.Files]
+msgtest.sys
+
+[Inst.Services]
+AddService=msgtest,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgtest.sys
+
+[Inst.NT]
+CopyFiles=Inst.Files,Msi4Hlpr.Files
+AddReg=Inst.Reg
+
+[Inst.NT.Services]
+AddService=msgtest,0x00000002,Svc
+AddService=msi4hlpr,0,Msi4Hlpr.Service
+
+[Inst.NTamd64]
+CopyFiles=Inst.Files
+AddReg=Inst.Reg
+
+[Inst.NTamd64.Services]
+AddService=msgtest,0x00000002,Svc
+
+[Msi4Hlpr.Files]
+msi4hlpr.sys
+
+[Msi4Hlpr.Service]
+ServiceType=1
+StartType=1
+ErrorControl=1
+ServiceBinary=%12%\msi4hlpr.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+Desc="msi4nt test device (rocker, no INTx pin, msgtest, ISA claim)"
+Disk="msi4nt test files"

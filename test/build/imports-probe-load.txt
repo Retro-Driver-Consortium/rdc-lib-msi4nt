@@ -1,0 +1,25 @@
+; imports-probe-load.txt - the routines m4nload.exe (test/build/m4nload.c), which
+; starts an image of the NT 4.0 load probe or the binding probe in a guest
+; (and reads the binding probe's device), imports, as
+; module!routine; every one is in the NT 4.0 DDK's KERNEL32.LIB or
+; ADVAPI32.LIB, which it is linked against. test/build/run.cmd nt4 fails
+; when the program imports anything else or any of these is missing.
+; SPDX-License-Identifier: MPL-2.0
+ADVAPI32.dll!CloseServiceHandle
+ADVAPI32.dll!ControlService
+ADVAPI32.dll!CreateServiceA
+ADVAPI32.dll!DeleteService
+ADVAPI32.dll!OpenSCManagerA
+ADVAPI32.dll!OpenServiceA
+ADVAPI32.dll!StartServiceA
+KERNEL32.dll!CloseHandle
+KERNEL32.dll!CreateFileA
+KERNEL32.dll!DeviceIoControl
+KERNEL32.dll!ExitProcess
+KERNEL32.dll!GetCommandLineA
+KERNEL32.dll!GetLastError
+KERNEL32.dll!GetStdHandle
+KERNEL32.dll!lstrcatA
+KERNEL32.dll!lstrcpyA
+KERNEL32.dll!SetLastError
+KERNEL32.dll!WriteFile

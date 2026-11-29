@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MPL-2.0
+# w2k-halaacpi-inst-soak-1cpu: Windows 2000 Professional SP4, ?,
+# the HAL the base system was installed on.
+# Machine pc, 1 processor. The output of m4nqemu.py run w2k-halaacpi-inst-soak 1 must be these command
+# blocks, line for line; "*" stands for any text, "{n}" for a number; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NSOAI.TXT in place of the usual seven.
+== msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msgsoak /isa /r:5 /n:10000 /second
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 81h, IRQL 7, level, shared
+soak: 5 rounds of 10000 triggers, source isa, gap 100 ms, second connect
+round 1: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 1: a second connect on the same function: IN_USE
+round 1: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 2: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 2: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 3: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 3: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 4: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 4: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 5: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 5: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+total: 5 rounds, sent 50000, delivered 50000, lost 0, duplicate 0, late 0, without a cause 0
+latency: *
+rate: *
+target: vector 51h, LAPIC ID 0, processor 0 in every round
+RESULT PASS
+rc=0
+== msgsoak /isa /r:4 /n:5000 /cycle
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 81h, IRQL 7, level, shared
+soak: 4 rounds of 5000 triggers, source isa, gap 100 ms, a cycle between rounds
+round 1: sent 5000, delivered 5000, lost 0, duplicate 0, late 0, without a cause 0
+round 1: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+cycle 1: disabled and enabled; MSGSMPL0 answers again at the same location
+round 2: sent 5000, delivered 5000, lost 0, duplicate 0, late 0, without a cause 0
+round 2: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+cycle 2: disabled and enabled; MSGSMPL0 answers again at the same location
+round 3: sent 5000, delivered 5000, lost 0, duplicate 0, late 0, without a cause 0
+round 3: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+cycle 3: disabled and enabled; MSGSMPL0 answers again at the same location
+round 4: sent 5000, delivered 5000, lost 0, duplicate 0, late 0, without a cause 0
+round 4: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+total: 4 rounds, sent 20000, delivered 20000, lost 0, duplicate 0, late 0, without a cause 0
+latency: *
+rate: *
+target: vector 51h, LAPIC ID 0, processor 0 in every round
+cycles: 3 asked, 0 refused, 0 not back
+RESULT PASS
+rc=0
+== msgsoak /isa /r:3 /n:10000 /load
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 81h, IRQL 7, level, shared
+soak: 3 rounds of 10000 triggers, source isa, gap 100 ms, disk load
+round 1: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 1: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 2: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 2: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 3: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 3: vector 51h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+total: 3 rounds, sent 30000, delivered 30000, lost 0, duplicate 0, late 0, without a cause 0
+latency: *
+rate: *
+target: vector 51h, LAPIC ID 0, processor 0 in every round
+load: {n} writes and reads of 64 KB compared, 0 errors
+RESULT PASS
+rc=0

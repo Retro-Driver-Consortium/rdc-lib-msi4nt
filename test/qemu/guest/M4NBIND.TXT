@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NBIND.TXT: the commands of the "-bind" rows (cmds in images.ini): the binding
+# probe of design record 01, section 7.4, built with the NT 4.0 DDK (m4nbind.sys) as
+# NT 4.0 is given it, then built with the Windows 2000 DDK with KeQueryActiveProcessors
+# besides (m4nbinq.sys), each started by itself with m4nload, which prints what the
+# probe's device returns.
+cmd /c c:\m4n\M4NBIND.BAT m4nbind
+cmd /c c:\m4n\M4NBIND.BAT m4nbinq

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NEJECT.TXT: the commands of the "-eject" rows (cmds in images.ini): as M4NGONE.TXT,
+# on the i440FX machine, whose root bus has no PCI Express port: the filter has the
+# emulator's ACPI PCI hot-plug controller eject the device's slot ("cut eject"), and
+# the device is gone. Nothing is asked of the emulator from the host: device_del would
+# send Windows an eject request, which it would carry out itself, an orderly removal.
+msginst c:\m4n\M4NFG.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+m4nfltc cut eject
+cmd /c c:\m4n\M4NWAIT.BAT 5
+msginst -s
+cmd /c c:\m4n\M4NWAIT.BAT 20
+m4nfltc log
+msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst -q msgtest

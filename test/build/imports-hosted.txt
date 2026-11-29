@@ -1,0 +1,18 @@
+; imports-hosted.txt - the kernel and HAL routines the library may import in
+; a hosted build (MSI4NT_LOADS_ON_9X; design record 03, section 2), as module!routine, x86 and amd64 together
+; (amd64 imports fewer: its IRQL routines are inline). test/build/run.cmd fails
+; when an image it builds imports anything not listed here, a compiler helper
+; such as _allmul above all. The same list is in docs/using/integration.md,
+; "Imports". SPDX-License-Identifier: MPL-2.0
+HAL.dll!KeGetCurrentIrql
+HAL.dll!KfLowerIrql
+HAL.dll!KfRaiseIrql
+ntoskrnl.exe!IoConnectInterrupt
+ntoskrnl.exe!IoDisconnectInterrupt
+ntoskrnl.exe!IoIsWdmVersionAvailable
+ntoskrnl.exe!KeInitializeEvent
+ntoskrnl.exe!KeSetEvent
+ntoskrnl.exe!KeSynchronizeExecution
+ntoskrnl.exe!KeWaitForSingleObject
+ntoskrnl.exe!MmMapIoSpace
+ntoskrnl.exe!MmUnmapIoSpace

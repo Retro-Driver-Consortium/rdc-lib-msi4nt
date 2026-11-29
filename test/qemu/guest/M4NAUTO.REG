@@ -1,0 +1,7 @@
+REGEDIT4
+
+; SPDX-License-Identifier: MPL-2.0
+; The value that runs C:\M4NAUTO.BAT at every logon of a prepared image.
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Run]
+"m4nauto"="C:\\M4NAUTO.BAT"
+

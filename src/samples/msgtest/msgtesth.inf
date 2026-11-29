@@ -1,0 +1,74 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; msgtesth.inf - installs the msi4nt test driver msgtesth.sys on QEMU's edu device
+; (roadmap Phase 2 test driver; Windows 2000 and XP, and the amd64 build on XP x64).
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/23/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models,NTamd64
+
+[Models]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+; Windows XP x64 and Server 2003 x64 read only a decorated models section.
+[Models.NTamd64]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[DestinationDirs]
+DefaultDestDir=12
+Msi4Hlpr.Files=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msi4hlpr.sys=1
+msgtesth.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+
+[Inst.Files]
+msgtesth.sys
+
+[Inst.Services]
+AddService=msgtesth,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgtesth.sys
+
+[Inst.NT]
+CopyFiles=Inst.Files,Msi4Hlpr.Files
+
+[Inst.NT.Services]
+AddService=msgtesth,0x00000002,Svc
+AddService=msi4hlpr,0,Msi4Hlpr.Service
+
+[Inst.NTamd64]
+CopyFiles=Inst.Files
+
+[Inst.NTamd64.Services]
+AddService=msgtesth,0x00000002,Svc
+
+[Msi4Hlpr.Files]
+msi4hlpr.sys
+
+[Msi4Hlpr.Service]
+ServiceType=1
+StartType=1
+ErrorControl=1
+ServiceBinary=%12%\msi4hlpr.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+Desc="msi4nt test device (edu, msgtesth)"
+Disk="msi4nt test files"

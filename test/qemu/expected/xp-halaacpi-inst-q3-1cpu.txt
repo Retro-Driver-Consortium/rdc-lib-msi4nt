@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MPL-2.0
+# xp-halaacpi-inst-q3-1cpu: Windows XP Professional SP3, ?,
+# the HAL the base system was installed on.
+# Machine q35, 1 processor. The output of m4nqemu.py run xp-halaacpi-inst-q3 1 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NQ3.TXT in place of the usual seven.
+# The last block is made by the script from the debug console's log: the test driver's
+# verdict lines, and as "rc=" the number of them that say FAIL.
+== msginst c:\m4n\M4NQ3.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: at bus 0, device 5, function 0: msi4nt test device (edu, msgtest, the roll-back and the EOI leg)
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&11583659&0&28 status 0180200a problem 0 service <msgtest>
+msginst: listed 1
+rc=0
+== (host) debug console E9h: the test driver's verdict lines
+MT: history-read PASS
+MT: query PASS
+MT: bad-version PASS
+MT: bad-count PASS
+MT: bad-info PASS
+MT: pin-shared-refused PASS
+MT: intx-fallback PASS
+MT: connect PASS
+MT: msi-enabled PASS
+MT: msi-ping PASS
+MT: second-connect-in-use PASS
+MT: uninit-while-connected-in-use PASS
+MT: rearm PASS
+MT: disconnect PASS
+MT: msi-disabled PASS
+MT: no-isr-after-disconnect PASS
+MT: cycles PASS
+MT: roll-allocation-fails-nothing-changed PASS
+MT: roll-config-access-fails-nothing-changed PASS
+MT: roll-kernel-connect-fails-nothing-changed PASS
+MT: roll-idt-confirmation-fails-nothing-changed PASS
+MT: roll-then-intx PASS
+MT: roll-then-connect-ping-disconnect PASS
+MT: eoi-leg-connect PASS
+MT: eoi-leg-each-message-delivered-once PASS
+MT: eoi-leg-in-service-in-the-routine PASS
+MT: eoi-leg-in-service-clear-after-the-routine PASS
+MT: eoi-leg-then-ping-disconnect PASS
+MT: connect-for-remove PASS
+MT: history-refusals PASS
+MT: history-read PASS
+rc=0
+== (host) the emulator's trace of the local APIC between the EOI leg's marks
+deliveries of the message's vector: every message
+intervals between two of them with no other interrupt in them or in the one before: at least half
+EOI writes in each of those intervals: 1
+rc=0

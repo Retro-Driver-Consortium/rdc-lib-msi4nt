@@ -1,0 +1,53 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Installs the test driver on one QEMU edu function for the automatic ISA
+; claim lifecycle checks. Used only by the isa-auto QEMU rows.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/28/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models,NTamd64
+
+[Models]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[Models.NTamd64]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[DestinationDirs]
+DefaultDestDir=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msgtest.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+AddReg=Inst.Reg
+
+[Inst.Reg]
+HKR,,IsaAuto,0x00010001,1
+
+[Inst.Files]
+msgtest.sys
+
+[Inst.Services]
+AddService=msgtest,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgtest.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+Desc="msi4nt test device (edu, msgtest, automatic ISA claim lifecycle)"
+Disk="msi4nt test files"

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NGONE.TXT: the commands of the "-gone" rows (cmds in images.ini): the test
+# driver, which keeps its connection through msi4nt after its start, over the test
+# filter (TEST SCAFFOLDING: test/qemu/filter), on the edu device behind a PCI Express
+# port (edu = port). While the batch runs M4NUNPL.BAT the script asks the emulator
+# for device_del of the device (unplug in images.ini); the filter then switches the
+# port's slot off with its power indicator off, on which the emulator completes the
+# unplug, and the device is gone. Windows is not told: "msginst -s" has it look at
+# the bus again, and it finds the device missing. The driver writes what its two
+# configuration routes return at the surprise removal and at the removal, and how
+# the connection ended, to the debug console; the filter's log follows; then the
+# device node, and the driver's service, which is running while the driver is
+# loaded.
+msginst c:\m4n\M4NFG.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+cmd /c c:\m4n\M4NUNPL.BAT 10
+m4nfltc cut gone
+cmd /c c:\m4n\M4NWAIT.BAT 5
+msginst -s
+cmd /c c:\m4n\M4NWAIT.BAT 20
+m4nfltc log
+msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst -q msgtest

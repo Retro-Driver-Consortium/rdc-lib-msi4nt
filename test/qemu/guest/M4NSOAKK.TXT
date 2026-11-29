@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NSOAKK.TXT: the commands of the msgsoak rows across a sleep with the
+# connection kept (cmds in images.ini; design record 02, section 6.2): the
+# samples' driver on the edu, then three rounds with hibernation asked for
+# in the second, whose run in progress keeps its connection across the
+# sleep and re-arms it; that run and the round after the wake must pass.
+msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msgsoak /own /r:3 /n:10000 /s4:2 /keep

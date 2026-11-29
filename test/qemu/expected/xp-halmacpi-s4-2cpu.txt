@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: MPL-2.0
+# xp-halmacpi-s4-2cpu: Windows XP Professional SP3, ?,
+# the HAL the base system was installed on.
+# Machine q35, 2 processors. The output of m4nqemu.py run xp-halmacpi-s4 2 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NS4.TXT in place of the usual seven.
+# The last block is made by the script from the debug console's log: the test driver's
+# verdict lines, and as "rc=" the number of them that say FAIL.
+== msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim not called, connect OK, path msi4nt
+run 1: route own line
+run 1: vector 183h, IRQL 7, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 0083
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== powercfg /hibernate on
+rc=0
+== rundll32 powrprof.dll,SetSuspendState
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim not called, connect OK, path msi4nt
+run 1: route own line
+run 1: vector 183h, IRQL 7, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 0083
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== msgping /isa
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim OK (IRQ 3), connect OK, path msi4nt
+run 1: route ISA IRQ 3
+run 1: vector 1b2h, IRQL 10, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 00b2
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release OK, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== msgping
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim OK (IRQ 3), connect OK, path msi4nt
+run 1: route ISA IRQ 3
+run 1: vector 1b2h, IRQL 10, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 00b2
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release OK, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== (host) debug console 403h: the test driver's verdict lines
+rc=0

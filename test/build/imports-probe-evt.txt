@@ -1,0 +1,27 @@
+; imports-probe-evt.txt - the routines m4nevt.exe (test/build/m4nevt.c), which
+; prints a guest's System event log records of the present start for the
+; NT 4.0 load probe, imports, as module!routine; every one is in the NT 4.0
+; DDK's KERNEL32.LIB or ADVAPI32.LIB, which it is linked against.
+; test/build/run.cmd nt4 fails when the program imports anything else or
+; any of these is missing.
+; SPDX-License-Identifier: MPL-2.0
+ADVAPI32.dll!CloseEventLog
+ADVAPI32.dll!OpenEventLogA
+ADVAPI32.dll!ReadEventLogA
+ADVAPI32.dll!RegCloseKey
+ADVAPI32.dll!RegOpenKeyExA
+ADVAPI32.dll!RegQueryValueExA
+KERNEL32.dll!ExitProcess
+KERNEL32.dll!ExpandEnvironmentStringsA
+KERNEL32.dll!FormatMessageA
+KERNEL32.dll!FreeLibrary
+KERNEL32.dll!GetLastError
+KERNEL32.dll!GetStdHandle
+KERNEL32.dll!LoadLibraryExA
+KERNEL32.dll!Sleep
+KERNEL32.dll!VirtualAlloc
+KERNEL32.dll!WriteFile
+KERNEL32.dll!lstrcatA
+KERNEL32.dll!lstrcmpiA
+KERNEL32.dll!lstrcpyA
+KERNEL32.dll!lstrlenA

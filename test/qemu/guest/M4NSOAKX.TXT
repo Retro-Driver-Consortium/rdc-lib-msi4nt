@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NSOAKX.TXT: the commands of XP x64's keep row with two processors
+# (cmds in images.ini; design record 02, section 6.5): those of M4NSOAKK.TXT,
+# the sleep's round with runs of 5000000 triggers in place of 100000. There
+# a run of 100000 takes about a second, and three hibernations in a row once
+# came in a run's tail or between runs; a run of 5000000 outlasts the time
+# from the hibernation asked to the device's power request, so that request
+# comes while the round's first run is in its trials.
+msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msgsoak /own /r:3 /n:10000 /s4:2 /keep /sn:5000000

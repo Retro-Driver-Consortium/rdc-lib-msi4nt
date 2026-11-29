@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NQDEV.TXT: the commands of the "-qdev" rows (cmds in images.ini): the test driver,
+# installed with M4NQD.INF, keeps its connection through msi4nt after its start; the
+# device is disabled, and the driver quarantines the connection at the removal and
+# keeps its image by a device object of its own, DriverUnload left set. The driver writes whether the vector
+# stays held, and, from a thread of its image after its last device object is gone,
+# that it is still loaded, to the debug console; the device node and the driver's
+# service follow.
+msginst c:\m4n\M4NQD.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst -d 0 5 0
+cmd /c c:\m4n\M4NWAIT.BAT 15
+msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst -q msgtest

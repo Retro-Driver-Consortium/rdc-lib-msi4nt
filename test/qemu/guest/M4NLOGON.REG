@@ -1,0 +1,16 @@
+REGEDIT4
+
+; SPDX-License-Identifier: MPL-2.0
+; For a base that stops at its logon box with a blank password (logon in
+; images.ini): the system logs the account of the last logon on by itself
+; at the next start. The account's name is left as the system has it.
+; Windows 2000 clears the setting after one such logon when the password is
+; blank, so prep copies this file to C:\ and the Run value below applies it
+; again at every logon, for the start after it.
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon]
+"AutoAdminLogon"="1"
+"DefaultPassword"=""
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Run]
+"m4nlogon"="regedit /s C:\\M4NLOGON.REG"
+

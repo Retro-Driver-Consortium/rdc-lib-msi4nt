@@ -1,0 +1,62 @@
+; SPDX-License-Identifier: MPL-2.0
+; M4NISAO.INF - installs the test driver msgtest.sys on QEMU's edu device with the
+; driver key's values that make it ask for a claimed ISA interrupt in place of
+; the device's own line (the values are listed at the top of
+; src/samples/msgtest/msgtest.c): the claim of IRQ 3 as the user's choice
+; (MSGIRQ_ISA_FLAG_OVERRIDE), which must succeed.
+; For the rows of test/qemu that look into the claim on an MPS HAL; in no release.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/23/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models,NTamd64
+
+[Models]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[Models.NTamd64]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[DestinationDirs]
+DefaultDestDir=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msgtest.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+DelReg=Inst.Del
+AddReg=Inst.Reg
+
+[Inst.Del]
+HKR,,ExpectClaim
+
+[Inst.Reg]
+HKR,,Isa,0x00010001,1
+HKR,,IsaOverride,0x00010001,1
+HKR,,IsaOrder,0x00000001,03
+
+[Inst.Files]
+msgtest.sys
+
+[Inst.Services]
+AddService=msgtest,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgtest.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+Desc="msi4nt test device (edu, msgtest, IRQ 3 by the user's choice)"
+Disk="msi4nt test files"

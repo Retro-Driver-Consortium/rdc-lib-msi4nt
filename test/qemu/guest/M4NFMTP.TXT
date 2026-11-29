@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NFMTP.TXT: the commands of the "-fmt" rows on a PIC-mode HAL (cmds in
+# images.ini): those of M4NFMT.TXT, which says what each cell is, with the
+# installation file that tells the test driver that every connect must be
+# refused (M4NFTP.INF). The requests are the same; the driver has no
+# connection to give up or to take again.
+msginst c:\m4n\M4NFTP.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+m4nfltc log
+m4nfltc arm stop
+m4nfltc report both
+m4nfltc log
+m4nfltc move mem
+m4nfltc report both
+cmd /c c:\m4n\M4NWAIT.BAT 15
+m4nfltc log
+m4nfltc power d3
+cmd /c c:\m4n\M4NWAIT.BAT 4
+m4nfltc power d0
+cmd /c c:\m4n\M4NWAIT.BAT 6
+m4nfltc log
+m4nfltc move irq other
+m4nfltc report both
+cmd /c c:\m4n\M4NWAIT.BAT 15
+m4nfltc log
+msginst -l "PCI\VEN_1234&DEV_11E8"

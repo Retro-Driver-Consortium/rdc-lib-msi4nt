@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NSOAI4.TXT: M4NSOAK4.TXT with /isa (cmds in images.ini): three rounds
+# with hibernation asked for in the second.
+# On this image the edu's own line is held by another device's driver (2000
+# installed on halaacpi.dll on the pc machine, with its adapter), so that
+# /own is refused (NO_VECTORS), as it must be; the soak takes its vector from
+# a claimed ISA interrupt (/isa) instead.
+msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msgsoak /isa /r:3 /n:10000 /s4:2

@@ -1,0 +1,87 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; msgbench.inf - installs msgbench.sys, the bench build of the msi4nt test driver,
+; on a spare USB 3 (xHCI) or Ethernet controller of a real machine (Windows 2000
+; and XP, and the amd64 build on XP x64). Installed only through
+; "msginst -b <inf> <bus> <dev> <func>"; the settings of each test go in the
+; service's Parameters key (docs/contributing/build-and-test.md, "The bench kit").
+; Marker for the kit's cleanup: MSGBENCH-KIT
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/23/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models,NTamd64
+
+[Models]
+%DescX%=Inst,PCI\CC_0C0330
+%DescN%=Inst,PCI\CC_020000
+%DescN%=Inst,PCI\CC_0200
+
+; Windows XP x64 and Server 2003 x64 read only a decorated models section.
+[Models.NTamd64]
+%DescX%=Inst,PCI\CC_0C0330
+%DescN%=Inst,PCI\CC_020000
+%DescN%=Inst,PCI\CC_0200
+
+[DestinationDirs]
+DefaultDestDir=12
+Msi4Hlpr.Files=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msi4hlpr.sys=1
+msgbench.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+
+[Inst.Files]
+msgbench.sys
+
+[Inst.Services]
+AddService=msgbench,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgbench.sys
+AddReg=Svc.Reg
+
+[Svc.Reg]
+HKR,Parameters,,0x00000010
+
+[Inst.NT]
+CopyFiles=Inst.Files,Msi4Hlpr.Files
+
+[Inst.NT.Services]
+AddService=msgbench,0x00000002,Svc
+AddService=msi4hlpr,0,Msi4Hlpr.Service
+
+[Inst.NTamd64]
+CopyFiles=Inst.Files
+
+[Inst.NTamd64.Services]
+AddService=msgbench,0x00000002,Svc
+
+[Msi4Hlpr.Files]
+msi4hlpr.sys
+
+[Msi4Hlpr.Service]
+ServiceType=1
+StartType=1
+ErrorControl=1
+ServiceBinary=%12%\msi4hlpr.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+DescX="msi4nt bench test (USB 3 controller taken for the test)"
+DescN="msi4nt bench test (network controller taken for the test)"
+Disk="msi4nt bench files"

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NSOAKN.TXT: the commands of the msgsoak rows on a PIC-mode HAL (cmds in
+# images.ini; design record 02, section 6, proposal 4): the samples' driver
+# on the edu, then a soak of three rounds, which msi4nt refuses at the first
+# round's connect: the clean-refusal row, RESULT NOT APPLICABLE and exit
+# code 6.
+msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msgsoak /own /r:3 /n:10000

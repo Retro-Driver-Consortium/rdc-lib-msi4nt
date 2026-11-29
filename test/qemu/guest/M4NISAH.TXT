@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+# Start and verify the lookup helper before installing the hosted x86 test driver.
+cmd /c M4NHLPR.BAT
+msginst c:\m4n\M4NISAU.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"

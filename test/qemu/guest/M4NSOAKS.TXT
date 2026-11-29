@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+call M4NHLPR.BAT
+msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginfo
+msgsoak /own /r:3 /n:10000 /s3:2 /sn:100000 /keep

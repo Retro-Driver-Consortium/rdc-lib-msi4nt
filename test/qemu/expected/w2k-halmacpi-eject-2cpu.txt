@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: MPL-2.0
+# w2k-halmacpi-eject-2cpu: Windows 2000 Professional SP4, ?,
+# the HAL the base system was installed on.
+# Machine pc, 2 processors. The output of m4nqemu.py run w2k-halmacpi-eject 2 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NEJECT.TXT in place of the usual seven.
+# The last block is made by the script from the debug console's log: the test driver's
+# verdict lines, and as "rc=" the number of them that say FAIL.
+== msginst c:\m4n\M4NFG.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: at bus 0, device 5, function 0: msi4nt test device (edu, msgtest, the removal leg) over the test filter m4nflt
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&267A616A&0&28 status 0180600a problem 0 service <msgtest>
+msginst: listed 1
+rc=0
+== m4nfltc log
+filter: the filter is added to a device
+filter: pnp start: succeeded below; memory fea00000 length 100000, interrupt 11 (vector 81h, IRQL 7)
+rc=0
+== m4nfltc cut eject
+m4nfltc: cut eject done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 5
+rc=0
+== msginst -s
+msginst: rescan 0
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 20
+rc=0
+== m4nfltc log
+filter: cut eject: the emulator's hot-plug controller is told to eject slot 5 of the root bus
+filter: pnp surprise-removal: passed down
+filter: pnp remove: passed down
+rc=0
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: name <msi4nt test device (edu, msgtest, the removal leg) over the test filter m4nflt>
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&267A616A&0&28 not present (13) service <msgtest>
+msginst: listed 1
+rc=0
+== msginst -q msgtest
+msginst: service msgtest: STOPPED
+rc=0
+== (host) debug console E9h: the test driver's verdict lines
+MT: history-read PASS
+MT: query PASS
+MT: bad-version PASS
+MT: bad-count PASS
+MT: bad-info PASS
+MT: pin-shared-refused PASS
+MT: intx-fallback PASS
+MT: connect PASS
+MT: msi-enabled PASS
+MT: msi-ping PASS
+MT: second-connect-in-use PASS
+MT: uninit-while-connected-in-use PASS
+MT: rearm PASS
+MT: disconnect PASS
+MT: msi-disabled PASS
+MT: no-isr-after-disconnect PASS
+MT: cycles PASS
+MT: connect-for-remove PASS
+MT: history-refusals PASS
+MT: history-read PASS
+MT: gone-at-surprise-removal-read-config-reads-all-ones PASS
+MT: gone-at-surprise-removal-hal-bus-data-returns-2-bytes-ffff PASS
+MT: history-read PASS
+MT: gone-at-surprise-removal-disconnected-and-released PASS
+MT: released-vector-free PASS
+MT: gone-at-remove-read-config-fails PASS
+MT: gone-at-remove-hal-bus-data-returns-2-bytes-ffff PASS
+MT: history-read PASS
+MT: history-read PASS
+MT: uninit-init-uninit PASS
+MT: uninit-mapping-released PASS
+MT: history-read PASS
+rc=0

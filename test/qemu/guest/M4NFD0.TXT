@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NFD0.TXT: the commands of the "-fd0" rows (cmds in images.ini): the test
+# driver, which keeps its connection through msi4nt after its start, over
+# the test filter (TEST SCAFFOLDING: test/qemu/filter;
+# docs/contributing/build-and-test.md, "The test filter"), and the device
+# set-power to D0 as the integration guide's WDM table has it: kept by the
+# driver until its work item has re-armed, and counted against the device
+# until it has come back. The filter's log follows each cell:
+# 1. a set-power out of D0 right after one to D0: the device is sent to D3;
+#    then the filter asks for D0 and, as that request comes back up through
+#    it, for D3 at once ("chain"), so the D3 is waiting when the driver lets
+#    the next power request start. The driver's D0 work must be over when
+#    the D3 reaches it (dx-after-d0-continuation-finished), and its re-arm
+#    and deliveries made with no set-power out of D0 passed down meanwhile
+#    (resume-rearm). A D0 after it, and the re-arm again;
+# 2. a removal while a set-power to D0 is pending below: the device is sent
+#    to D3; the filter holds the next D0 and asks for one; the device is
+#    removed (msginst -r) while it is held. The filter passes the remove
+#    down first and completes the held D0 two seconds later, and says
+#    whether the driver above was still attached then: a driver that has
+#    detached and deleted its device by then is given a freed extension in
+#    its completion routine. Then the device is found again.
+msginst c:\m4n\M4NFT.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+m4nfltc log
+m4nfltc power d3
+cmd /c c:\m4n\M4NWAIT.BAT 4
+m4nfltc chain
+cmd /c c:\m4n\M4NWAIT.BAT 8
+m4nfltc power d0
+cmd /c c:\m4n\M4NWAIT.BAT 6
+m4nfltc log
+m4nfltc power d3
+cmd /c c:\m4n\M4NWAIT.BAT 4
+m4nfltc hold 30000 d0
+m4nfltc power d0
+cmd /c c:\m4n\M4NWAIT.BAT 3
+msginst -r "PCI\VEN_1234&DEV_11E8"
+cmd /c c:\m4n\M4NWAIT.BAT 6
+m4nfltc log
+msginst -s
+cmd /c c:\m4n\M4NWAIT.BAT 15
+msginst -l "PCI\VEN_1234&DEV_11E8"
+m4nfltc log

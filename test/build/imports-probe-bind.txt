@@ -1,0 +1,26 @@
+; imports-probe-bind.txt - the routines the binding probe m4nbind.sys (test/build/bind.c,
+; built with the NT 4.0 DDK; design record 01, section 7.4) imports, as module!routine.
+; Every one is declared by the NT 4.0 DDK's NTDDK.H and is in its NTOSKRNL.LIB or
+; HAL.LIB; KeNumberProcessors is a data import. test/build/run.cmd nt4 fails when the
+; image imports anything else or any of these is missing.
+; SPDX-License-Identifier: MPL-2.0
+HAL.dll!KfLowerIrql
+HAL.dll!KfRaiseIrql
+ntoskrnl.exe!IoCreateDevice
+ntoskrnl.exe!IoCreateSymbolicLink
+ntoskrnl.exe!IoDeleteDevice
+ntoskrnl.exe!IoDeleteSymbolicLink
+ntoskrnl.exe!IofCompleteRequest
+ntoskrnl.exe!KeGetCurrentThread
+ntoskrnl.exe!KeInitializeEvent
+ntoskrnl.exe!KeNumberProcessors
+ntoskrnl.exe!KeSetEvent
+ntoskrnl.exe!KeWaitForSingleObject
+ntoskrnl.exe!MmMapIoSpace
+ntoskrnl.exe!MmUnmapIoSpace
+ntoskrnl.exe!ObfDereferenceObject
+ntoskrnl.exe!ObfReferenceObject
+ntoskrnl.exe!PsCreateSystemThread
+ntoskrnl.exe!PsTerminateSystemThread
+ntoskrnl.exe!ZwClose
+ntoskrnl.exe!ZwSetInformationThread

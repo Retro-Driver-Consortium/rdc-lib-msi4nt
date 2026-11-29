@@ -1,0 +1,4 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Classic PIRQ scan on NT 3.5 and later. NT 3.1 uses PCI configuration ports.
+hal.dll!HalGetBusDataByOffset

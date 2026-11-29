@@ -1,0 +1,27 @@
+; imports-probe-binq.txt - the routines m4nbinq.sys (test/build/bind.c with BIND_ACTIVE,
+; built with the Windows 2000 DDK for 2000 and XP only; design record 01, section 7.4)
+; imports, as module!routine: m4nbind.sys's, and KeQueryActiveProcessors.
+; test/build/run.cmd nt4 fails when the image imports anything else or any of these
+; is missing.
+; SPDX-License-Identifier: MPL-2.0
+HAL.dll!KfLowerIrql
+HAL.dll!KfRaiseIrql
+ntoskrnl.exe!IoCreateDevice
+ntoskrnl.exe!IoCreateSymbolicLink
+ntoskrnl.exe!IoDeleteDevice
+ntoskrnl.exe!IoDeleteSymbolicLink
+ntoskrnl.exe!IofCompleteRequest
+ntoskrnl.exe!KeGetCurrentThread
+ntoskrnl.exe!KeInitializeEvent
+ntoskrnl.exe!KeNumberProcessors
+ntoskrnl.exe!KeQueryActiveProcessors
+ntoskrnl.exe!KeSetEvent
+ntoskrnl.exe!KeWaitForSingleObject
+ntoskrnl.exe!MmMapIoSpace
+ntoskrnl.exe!MmUnmapIoSpace
+ntoskrnl.exe!ObfDereferenceObject
+ntoskrnl.exe!ObfReferenceObject
+ntoskrnl.exe!PsCreateSystemThread
+ntoskrnl.exe!PsTerminateSystemThread
+ntoskrnl.exe!ZwClose
+ntoskrnl.exe!ZwSetInformationThread

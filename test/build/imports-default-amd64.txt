@@ -1,0 +1,30 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Default amd64 imports, read from the default amd64 image.
+HAL.dll!HalGetBusDataByOffset
+HAL.dll!HalSetBusDataByOffset
+ntoskrnl.exe!ExAllocatePoolWithTag
+ntoskrnl.exe!ExFreePoolWithTag
+ntoskrnl.exe!IoAllocateIrp
+ntoskrnl.exe!IoConnectInterrupt
+ntoskrnl.exe!IoDisconnectInterrupt
+ntoskrnl.exe!IoFreeIrp
+ntoskrnl.exe!IoGetAttachedDeviceReference
+ntoskrnl.exe!IoIsWdmVersionAvailable
+ntoskrnl.exe!IofCallDriver
+ntoskrnl.exe!KeInitializeEvent
+ntoskrnl.exe!KeQueryActiveProcessors
+ntoskrnl.exe!KeSetEvent
+ntoskrnl.exe!KeSynchronizeExecution
+ntoskrnl.exe!KeWaitForSingleObject
+ntoskrnl.exe!MmGetSystemRoutineAddress
+ntoskrnl.exe!MmMapIoSpace
+ntoskrnl.exe!MmUnmapIoSpace
+ntoskrnl.exe!ObfDereferenceObject
+ntoskrnl.exe!ObfReferenceObject
+ntoskrnl.exe!PsCreateSystemThread
+ntoskrnl.exe!PsTerminateSystemThread
+ntoskrnl.exe!RtlInitUnicodeString
+ntoskrnl.exe!ZwClose
+ntoskrnl.exe!ZwCreateKey
+ntoskrnl.exe!ZwSetValueKey

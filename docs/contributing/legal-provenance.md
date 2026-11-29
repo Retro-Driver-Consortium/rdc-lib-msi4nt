@@ -1,0 +1,118 @@
+# Legal and provenance
+
+**Two licences, by part** (owner's decision, 2026-11-11; all code moved to MPL-2.0 (owner, 2026-11-23: "can msi4nt everything be in MPL2 except the documentation which is CC BY 4?")):
+
+- **MPL-2.0** ([`LICENSE`](../../LICENSE)) for all code, scripts, tests,
+  INFs and other non-Markdown files: the header `src/include/msi4nt.h`,
+  everything under `src/samples` (the
+  sample and test drivers, their installer, their build and INF files),
+  the host tests under `test/` and the build scripts.
+  MPL-2.0 is a file-level copyleft: changes kept private need not be
+  shared, but whoever distributes one of these files, changed or not, or a
+  binary built from them, keeps the notice, makes the source of the covered
+  files (with any changes) available and informs the recipients how to
+  obtain it (MPL-2.0 section 3.2(a)), for example by a line in the
+  driver's readme pointing to the msi4nt source; a driver or program that only includes or links the header
+  keeps its own licence for its own files. The header and the samples were
+  MIT from 2026-11-11 to 2026-11-23 (owner, 2026-11-23: "Change it's license for the header and samples from MIT to MPL2. Rest remain.").
+- **CC BY 4.0** ([`LICENSE-docs.md`](../../LICENSE-docs.md)) for the
+  documentation: every tracked Markdown (`.md`) file, this one included.
+  Third-party material quoted in the documentation keeps its own terms.
+
+`LICENSE` is the Mozilla Public License 2.0 text. Until 2026-11-11 the
+whole tree's code, header and samples included, was GPL-2.0-or-later, and
+the host tests and build scripts stayed under it until 2026-11-23. Each
+source file names its licence in its first comment line, followed by the
+copyright line. The header and the samples were checked on
+2026-11-11 for material taken from GPL or other third-party code before
+the change: they cite specifications, the emulator's descriptions of its
+test devices, and for two numbers of the test driver (an I/O port of
+`pc-testdev` and a register offset of `rocker`) the emulator's source
+files as where the fact was read; they contain no code adapted from
+another project (section 1's rule is what keeps it so).
+
+## 1. Never in the repository, never a reference while writing code
+
+- **Leaked Microsoft source** (NT 4, 2000, XP). Do not read it, cite it, or
+  "check against it". The library is written clean-room from public
+  documentation, DDK docs and vendor datasheets. `CONTRIBUTING.md`
+  states this.
+- **Microsoft DDK / WDK / SDK files**: `ntddk.h`, `wdm.h`, sample drivers,
+  `build.exe`, `makefile.def`, and so on. They are under Microsoft's licence
+  and not redistributable. Build docs say "install DDK X and set
+  `DDK_ROOT`"; the tree never contains them. The header uses the DDK's types
+  because the client includes the DDK's headers before it; it never
+  redeclares them. Mirroring the *shape* of `IO_CONNECT_INTERRUPT_PARAMETERS`
+  / `IO_INTERRUPT_MESSAGE_INFO` under our own `MSGIRQ_*` names is fine;
+  copying header text or comments is not.
+- **ReactOS, Wine, Linux, FreeBSD and QEMU source** (GPL/LGPL/BSD with
+  attribution strings). Reading them to understand behaviour is ordinary
+  research, but no code, comments or struct layouts are copied. A
+  contributor who has just read GPL code for a component writes the
+  equivalent from the specification, not from memory of that code. The
+  project's own licences do not relax this rule, because the rule is what
+  keeps the code independently written. Code an AI
+  assistant writes is held to the same rule (section 4).
+
+## 2. Fine to use (facts and interfaces, with attribution where required)
+
+- The specifications and datasheets in
+  [`docs/references/README.md`](../references/README.md).
+- The QEMU `edu` device, implemented against its register spec
+  (`docs/specs/edu.rst` in the QEMU tree; `edu.txt` in older releases). That
+  is an interface description; no QEMU code is copied. Cite the spec URL in
+  the back-end source.
+- Toolchains: the DDKs, Visual C++ 6.0 and Open Watcom are build tools
+  only; none of their files is ever in the tree
+  ([build and test](build-and-test.md)).
+- OS images are **not** checked in; test scripts reference them as external
+  files.
+
+## 3. Housekeeping
+
+- `LICENSE-docs.md` - the documentation's licence (CC BY 4.0), its scope
+  and how to credit (committed).
+- `LICENSE` - the Mozilla Public License 2.0 text for all code (committed).
+- An `SPDX-License-Identifier` as the first comment line of every source
+  file, including `.inf`, `.def`, `SOURCES`/makefiles and build scripts:
+  `MPL-2.0` and the copyright line.
+- `README.md` - a "References" section pointing at the reference list, so
+  provenance is visible (present).
+- `CONTRIBUTING.md` - (present; roadmap Phase 0) one paragraph: contributions must be the
+  contributor's own work, written from the specifications; no leaked,
+  DDK-copied or other projects' code, whether typed or generated by an AI
+  assistant (section 4); by contributing you licence your code under
+  the licence of the part it goes into (MPL-2.0 for all code, scripts and
+  other non-Markdown files) and your changes to the tracked
+  Markdown files under CC BY 4.0 (owner, 2026-11-11).
+- Third-party content that is allowed in goes under `third_party/<name>/`
+  with its own `LICENSE` file and a line in `NOTICE`.
+
+## 4. AI-assisted code
+
+Much of the code and documentation is written with AI assistants. Their
+training data can hold exactly the sources section 1 rules out - leaked
+Windows source (including the NT 4 and 2000 HAL and kernel interrupt code
+this library works beside), DDK headers and samples, ReactOS's HAL and
+kernel, and Linux's and FreeBSD's MSI and LAPIC code - and an assistant may
+reproduce them from memory without saying so. So:
+
+- **AI-assisted work meets every rule in section 1.** The person who commits
+  it is responsible for it as if they had typed it. See the
+  [credit rule](../../AGENTS.md#commits-and-credit).
+- **Assistants work from the specifications.** A prompt gives the reference
+  list, the design record and the invariants; it never asks for code "like"
+  ReactOS, Wine, Linux, a DDK sample or Windows itself, and never asks an
+  assistant to recall leaked or DDK source.
+- **Generated code is reviewed for copying** before it is committed: struct
+  layouts, identifier names, comments and unusual ordering that match a DDK
+  header or sample, ReactOS, Wine, Linux, FreeBSD or QEMU. Comparing against
+  a local checkout of an open-source project is allowed, since reading it
+  for behaviour is. Anything that matches beyond what the specification or
+  the interface requires is rewritten from the specification.
+- **Interfaces are facts, not copies.** Names and values the DDK defines as
+  the interface (routine names such as `IoConnectInterrupt` and
+  `HalGetBusData`, `IO_CONNECT_INTERRUPT_PARAMETERS` field names,
+  `CM_RESOURCE_*` and `CmResourceShare*` values) may be used as the
+  interface requires; copying header text, comments or sample code is still
+  ruled out.

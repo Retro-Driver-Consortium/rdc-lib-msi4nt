@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NHIGH.TXT: the commands of an image that runs the test driver's legs of
+# the library's thread (cmds in images.ini). The driver runs its checks at
+# its start, inside the installation, and writes them to the debug console.
+msginst c:\m4n\msgtest.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"
+msginfo

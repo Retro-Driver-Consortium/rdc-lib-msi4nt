@@ -1,0 +1,7 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+ntoskrnl.exe!IoCreateDevice
+ntoskrnl.exe!IoDeleteDevice
+ntoskrnl.exe!IofCompleteRequest
+ntoskrnl.exe!MmGetSystemRoutineAddress
+ntoskrnl.exe!RtlInitUnicodeString

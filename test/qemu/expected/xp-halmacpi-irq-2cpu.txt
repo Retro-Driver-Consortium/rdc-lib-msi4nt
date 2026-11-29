@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MPL-2.0
+# xp-halmacpi-irq-2cpu: Windows XP Professional SP3, ?,
+# the HAL the base system was installed on.
+# Machine q35, 2 processors. The output of m4nqemu.py run xp-halmacpi-irq 2 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NIRQ.TXT in place of the usual seven.
+# The last block is made by the script from the debug console's log: the test driver's
+# verdict lines, and as "rc=" the number of them that say FAIL.
+== msginst c:\m4n\M4NIRQ.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: at bus 0, device 5, function 0: msi4nt test device (edu, msgtest, the held message and the IDT gate)
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&11583659&0&28 status 0180200a problem 0 service <msgtest>
+msginst: listed 1
+rc=0
+== (host) debug console E9h: the test driver's verdict lines
+MT: history-read PASS
+MT: query PASS
+MT: bad-version PASS
+MT: bad-count PASS
+MT: bad-info PASS
+MT: pin-shared-refused PASS
+MT: intx-fallback PASS
+MT: connect PASS
+MT: msi-enabled PASS
+MT: msi-ping PASS
+MT: idt-vector-is-low-byte-system-vector-above-ffh PASS
+MT: held-at-line-irql-delivered-once PASS
+MT: held-at-line-irql-pending-in-irr PASS
+MT: held-at-line-irql-accepted-as-edge PASS
+MT: held-at-line-irql-in-service-cleared PASS
+MT: held-at-line-irql-routine-at-line-irql PASS
+MT: held-above-line-irql-delivered-once PASS
+MT: held-above-line-irql-pending-in-irr PASS
+MT: held-above-line-irql-accepted-as-edge PASS
+MT: held-above-line-irql-in-service-cleared PASS
+MT: held-above-line-irql-routine-at-line-irql PASS
+MT: held-then-ping PASS
+MT: second-connect-in-use PASS
+MT: uninit-while-connected-in-use PASS
+MT: rearm PASS
+MT: disconnect PASS
+MT: msi-disabled PASS
+MT: no-isr-after-disconnect PASS
+MT: other-mode-connect-ping-disconnect PASS
+MT: cycles PASS
+MT: connect-for-remove PASS
+MT: history-refusals PASS
+MT: history-read PASS
+rc=0

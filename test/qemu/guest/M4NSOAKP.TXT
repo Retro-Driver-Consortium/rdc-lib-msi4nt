@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NSOAKP.TXT: the commands of the msgsoak rows on the pc machine (cmds in
+# images.ini; design record 02, section 6): those of M4NSOAK.TXT, but for
+# the two drivers at once, where the second claims an ISA interrupt (/b:isa)
+# and the first keeps its own line: on 2000 on this machine the second edu
+# is given the first one's interrupt, so that /own, which asserts the line
+# is private, is false for it; and with /isa for both, the one ISA
+# interrupt free on this machine went to one driver and the other's claim
+# was refused (NO_VECTORS).
+msginst c:\m4n\msgsmp2.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10" "&30"
+msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10" "&28"
+msginst -d 0 5 0
+msginst -e 0 5 0
+msgsoak /own /r:5 /n:10000 /second
+msgsoak /own /r:4 /n:5000 /cycle
+msgsoak /own /r:3 /n:10000 /load
+msgsoak /own /b:isa /r:3 /n:10000 /two

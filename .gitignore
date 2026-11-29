@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+
+# Third-party toolchains and kits (Visual C++ 6.0, the Windows NT DDKs) live
+# here on each developer's machine and are never committed:
+# docs/contributing/legal-provenance.md, section 1.
+tools/*
+
+# Build output of the samples and host tests.
+out/
+
+# Third-party specifications and datasheets are fetched per machine and never
+# committed; only the README that says where to get them is tracked:
+# docs/contributing/legal-provenance.md.
+docs/references/*
+!docs/references/README.md
+
+# Python's compiled copies of the test scripts (test/qemu), made when they run.
+__pycache__/

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NOWN.TXT: the commands of the row that looks into a connect on the
+# device's own line that the library refused (cmds in images.ini): the test
+# driver on that line, which writes the library's trace and its own checks
+# to the debug console, the device node's state after it, and the node of
+# the machine's network adapter (QEMU's rtl8139, 10EC:8139). Run without an
+# expected file: the row is there for what the debug console holds.
+msginst c:\m4n\msgtest.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst -l "PCI\VEN_10EC&DEV_8139"

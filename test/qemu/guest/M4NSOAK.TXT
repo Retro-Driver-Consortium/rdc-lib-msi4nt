@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NSOAK.TXT: the commands of the msgsoak rows (cmds in images.ini;
+# design record 02, section 6): msgsmp2.sys, the samples' driver built a
+# second time, on the edu at 0:6.0 (the row's second device, which Windows
+# may have given the samples' driver itself at the start), then the samples'
+# driver on the edu at 0:5.0, and that device disabled and enabled, so that
+# no device holds the driver's image of the prepared disk and the one staged
+# with the row is loaded; then short soaks: rounds with the second connect,
+# rounds with a cycle of the device between them, rounds with a disk kept
+# busy, and the two drivers at once.
+msginst c:\m4n\msgsmp2.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10" "&30"
+msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10" "&28"
+msginst -d 0 5 0
+msginst -e 0 5 0
+msgsoak /own /r:5 /n:10000 /second
+msgsoak /own /r:4 /n:5000 /cycle
+msgsoak /own /r:3 /n:10000 /load
+msgsoak /own /r:3 /n:10000 /two

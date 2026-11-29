@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MPL-2.0
+# nt4-halmps-setup-msgsmpl: Windows NT Workstation 4.0 SP1,
+# the HAL and kernel its Setup installed;
+# machine pc, 2 processor(s), each a socket of its own. The output of m4nprobe.py run halmps-setup msgsmpl must be these
+# command blocks, line for line; "rc=" is the exit code of the block's command.
+# Made by m4nprobe.py expect from one run.
+== processors
+NUMBER_OF_PROCESSORS 2
+rc=0
+== m4nload msgsmpl System32\drivers\msgsmpl.sys keep
+m4nload: service manager: ok
+m4nload: service: ok
+m4nload: start: ok
+m4nload: kept running
+rc=0
+== msgping
+msgprog: privilege: lookup and adjust held, last error 0
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector b2h, IRQL 10, level, shared
+run 1: claim not called, connect NO_VECTORS, path INTx fallback
+run 1: route INTx fallback
+run 1: vector b2h, IRQL 10, affinity 00000003, run on processor 0
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect not called, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT FALLBACK PASS
+rc=4
+== msgping /own
+msgprog: privilege: lookup and adjust held, last error 0
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector b2h, IRQL 10, level, shared
+run 1: claim not called, connect OK, path msi4nt
+run 1: route own line
+run 1: vector b2h, IRQL 10, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 00b2
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== m4nevt
+m4nevt: EventLog 6005 type 4 category 0
+m4nevt:   text: The Event log service was started.
+rc=0
+== (host) message boxes answered with Enter
+rc=0

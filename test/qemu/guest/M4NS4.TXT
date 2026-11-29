@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NS4.TXT: the commands of the images that take the samples across a
+# hibernation (cmds in images.ini): a run, the hibernation enabled and asked
+# for (the command returns when the system is awake again), and the runs
+# after the wake.
+msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msgping /own
+powercfg /hibernate on
+rundll32 powrprof.dll,SetSuspendState
+msgping /own
+msgping /isa
+msgping

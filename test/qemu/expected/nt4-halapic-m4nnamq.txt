@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+# nt4-halapic-m4nnamq: Windows NT Workstation 4.0 SP1,
+# the HAL and kernel its Setup installed;
+# machine pc, 1 processor(s). The output of m4nprobe.py run halapic m4nnamq must be these
+# command blocks, line for line; "rc=" is the exit code of the block's command.
+# Made by m4nprobe.py expect from one run.
+== processors
+NUMBER_OF_PROCESSORS 1
+rc=0
+== m4nload m4nnamq System32\drivers\m4nnamq.sys
+m4nload: service manager: ok
+m4nload: service: ok
+m4nload: start: error 127
+m4nload: delete: ok
+rc=1
+== m4nevt
+m4nevt: EventLog 6005 type 4 category 0
+m4nevt:   text: The Event log service was started.
+m4nevt: Service Control Manager 7000 type 1 category 0
+m4nevt:   text: The m4nnamq service failed to start due to the following error: The specified procedure could not be found.
+m4nevt:   string 1: m4nnamq
+m4nevt:   string 2: %%127
+rc=0
+== (host) message boxes answered with Enter
+rc=1

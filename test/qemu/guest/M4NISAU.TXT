@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+# Install the test driver and confirm the edu function started.
+msginst c:\m4n\M4NISAU.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"

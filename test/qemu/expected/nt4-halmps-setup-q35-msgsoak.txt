@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: MPL-2.0
+# nt4-halmps-setup-q35-msgsoak: Windows NT Workstation 4.0 SP1,
+# the HAL and kernel its Setup installed;
+# machine q35, 2 processor(s), each a socket of its own. The output of m4nprobe.py run halmps-setup-q35 msgsoak must be these
+# command blocks, line for line; "rc=" is the exit code of the block's command.
+# Made by m4nprobe.py expect from one run.
+== processors
+NUMBER_OF_PROCESSORS 2
+rc=0
+== m4nload msgsmpl System32\drivers\msgsmpl.sys keep
+m4nload: service manager: ok
+m4nload: service: ok
+m4nload: start: ok
+m4nload: kept running
+rc=0
+== msgsoak /own /r:5 /n:10000 /second
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector b2h, IRQL 10, level, shared
+soak: 5 rounds of 10000 triggers, source own, gap 100 ms, second connect
+round 1: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 1: a second connect on the same function: IN_USE
+round 1: vector b2h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 2: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 2: vector b2h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 3: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 3: vector b2h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 4: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 4: vector b2h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 5: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 5: vector b2h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+total: 5 rounds, sent 50000, delivered 50000, lost 0, duplicate 0, late 0, without a cause 0
+latency: *
+rate: *
+target: vector b2h, LAPIC ID 0, processor 0 in every round
+RESULT PASS
+rc=0
+== msgsoak /own /r:3 /n:10000 /load
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector b2h, IRQL 10, level, shared
+soak: 3 rounds of 10000 triggers, source own, gap 100 ms, disk load
+round 1: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 1: vector b2h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 2: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 2: vector b2h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 3: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 3: vector b2h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+total: 3 rounds, sent 30000, delivered 30000, lost 0, duplicate 0, late 0, without a cause 0
+latency: *
+rate: *
+target: vector b2h, LAPIC ID 0, processor 0 in every round
+load: {n} writes and reads of 64 KB compared, 0 errors
+RESULT PASS
+rc=0
+== m4nevt
+m4nevt: EventLog 6005 type 4 category 0
+m4nevt:   text: The Event log service was started.
+rc=0
+== (host) message boxes answered with Enter
+rc=0

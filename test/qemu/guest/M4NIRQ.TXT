@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NIRQ.TXT: the commands of the "-irq" rows (cmds in images.ini): the test driver
+# with the legs of the roadmap's questions Q3 and Q15 (M4NIRQ.INF), which it runs at
+# its start, inside the installation, and writes to the debug console; the device
+# node's state after it.
+msginst c:\m4n\M4NIRQ.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"

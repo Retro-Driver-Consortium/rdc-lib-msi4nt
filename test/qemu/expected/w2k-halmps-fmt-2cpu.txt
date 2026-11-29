@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: MPL-2.0
+# w2k-halmps-fmt-2cpu: Windows 2000 Professional SP4, ?,
+# started with /HAL=halmps.dll /KERNEL=ntkrnlmp.exe in boot.ini, the files expanded from the cabinet of the system's own driver cache.
+# Machine q35, no ACPI tables, 2 processors. The output of m4nqemu.py run w2k-halmps-fmt 2 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NFMT.TXT in place of the usual seven.
+# The last block is made by the script from the debug console's log: the test driver's
+# verdict lines, and as "rc=" the number of them that say FAIL.
+== msginst c:\m4n\M4NFT.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== m4nfltc log
+filter: the filter is added to a device
+filter: pnp start: succeeded below; memory fea00000 length 100000, interrupt 20 (vector 82h, IRQL 7)
+rc=0
+== m4nfltc arm stop
+m4nfltc: arm stop done
+rc=0
+== m4nfltc report both
+m4nfltc: report both done, and 12 s waited
+rc=0
+== m4nfltc log
+filter: the filter asks Windows to query the device state (IoInvalidateDeviceState)
+filter: pnp query-pnp-device-state: answered by the filter: failed resource-requirements-changed
+filter: pnp query-stop: FAILED BY THE FILTER, as armed (STATUS_UNSUCCESSFUL)
+filter: pnp cancel-stop: passed down
+rc=0
+== m4nfltc move mem
+m4nfltc: move mem done
+rc=0
+== m4nfltc report both
+m4nfltc: report both done, and 12 s waited
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 15
+rc=0
+== m4nfltc log
+filter: the filter asks Windows to query the device state (IoInvalidateDeviceState)
+filter: pnp query-pnp-device-state: answered by the filter: failed resource-requirements-changed
+filter: pnp query-stop: passed down
+filter: pnp filter-resource-requirements: changed by the function driver above the filter (msgtest, test build): memory only below fea00000 (2 descriptor(s))
+filter: pnp stop: passed down
+filter: pnp start: succeeded below; memory fe900000 length 100000, interrupt 20 (vector 82h, IRQL 7)
+rc=0
+== m4nfltc power d3
+m4nfltc: power d3 done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 4
+rc=0
+== m4nfltc power d0
+m4nfltc: power d0 done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 6
+rc=0
+== m4nfltc log
+filter: the filter asks for a device set-power to D3 (PoRequestPowerIrp); no system power request is behind it
+filter: power set device D3: passed down
+filter: power: the set-power to D3 the filter asked for was completed, status 00000000
+filter: the filter asks for a device set-power to D0 (PoRequestPowerIrp); no system power request is behind it
+filter: power set device D0: passed down
+filter: power: the set-power to D0 the filter asked for was completed, status 00000000
+rc=0
+== m4nfltc move irq other
+m4nfltc: move irq done
+rc=0
+== m4nfltc report both
+m4nfltc: report both done, and 12 s waited
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 15
+rc=0
+== m4nfltc log
+filter: the filter asks Windows to query the device state (IoInvalidateDeviceState)
+filter: pnp query-pnp-device-state: answered by the filter: failed resource-requirements-changed
+filter: pnp query-stop: passed down
+filter: pnp filter-resource-requirements: the list offers interrupt 20 to 20
+filter: pnp filter-resource-requirements: the list names no other interrupt than the present one: unchanged
+filter: pnp stop: passed down
+filter: pnp start: succeeded below; memory fe900000 length 100000, interrupt 20 (vector 82h, IRQL 7)
+rc=0
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: at bus 0, device 5, function 0: msi4nt test device (edu, msgtest) over the test filter m4nflt
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\2&EBB567F&0&28 status 0180200a problem 0 service <msgtest>
+msginst: listed 1
+rc=0
+== (host) debug console E9h: the test driver's verdict lines
+MT: history-read PASS
+MT: query PASS
+MT: bad-version PASS
+MT: bad-count PASS
+MT: bad-info PASS
+MT: pin-shared-refused PASS
+MT: intx-fallback PASS
+MT: connect PASS
+MT: msi-enabled PASS
+MT: msi-ping PASS
+MT: second-connect-in-use PASS
+MT: uninit-while-connected-in-use PASS
+MT: rearm PASS
+MT: disconnect PASS
+MT: msi-disabled PASS
+MT: no-isr-after-disconnect PASS
+MT: cycles PASS
+MT: connect-for-remove PASS
+MT: history-refusals PASS
+MT: history-read PASS
+MT: cancel-stop-reconnect PASS
+MT: history-read PASS
+MT: query PASS
+MT: bad-version PASS
+MT: bad-count PASS
+MT: bad-info PASS
+MT: pin-shared-refused PASS
+MT: intx-fallback PASS
+MT: connect PASS
+MT: msi-enabled PASS
+MT: msi-ping PASS
+MT: second-connect-in-use PASS
+MT: uninit-while-connected-in-use PASS
+MT: rearm PASS
+MT: disconnect PASS
+MT: msi-disabled PASS
+MT: no-isr-after-disconnect PASS
+MT: cycles PASS
+MT: connect-for-remove PASS
+MT: history-refusals PASS
+MT: history-read PASS
+MT: resume-rearm PASS
+MT: RESULT resume PASS
+MT: history-read PASS
+MT: query PASS
+MT: bad-version PASS
+MT: bad-count PASS
+MT: bad-info PASS
+MT: pin-shared-refused PASS
+MT: intx-fallback PASS
+MT: connect PASS
+MT: msi-enabled PASS
+MT: msi-ping PASS
+MT: second-connect-in-use PASS
+MT: uninit-while-connected-in-use PASS
+MT: rearm PASS
+MT: disconnect PASS
+MT: msi-disabled PASS
+MT: no-isr-after-disconnect PASS
+MT: cycles PASS
+MT: connect-for-remove PASS
+MT: history-refusals PASS
+MT: history-read PASS
+rc=0

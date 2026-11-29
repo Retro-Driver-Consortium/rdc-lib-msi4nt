@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+# xp-halmps-inst-soak-s4k-1cpu: Windows XP Professional SP3, ?,
+# the HAL the base system was installed on.
+# Machine q35, no ACPI tables, 1 processor. The output of m4nqemu.py run xp-halmps-inst-soak-s4k 1 must be these command
+# blocks, line for line; "*" stands for any text, "{n}" for a number; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NSOAKK.TXT in place of the usual seven.
+== msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msgsoak /own /r:3 /n:10000 /s4:2 /keep
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 172h, IRQL 6, level, shared
+soak: 3 rounds of 10000 triggers, source own, gap 100 ms, hibernation in round 2, the connection kept across it
+round 1: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 1: vector 172h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+round 2: {n} runs of 100000 passed while the sleep was coming: sent {n}, delivered {n}, without a cause 0
+round 2: sent 100000, delivered 100000, lost 0, duplicate 0, late 0, without a cause 0
+round 2: the connection kept across 1 sleep: before it sent {n}, delivered {n}; after the re-arm sent {n}, delivered {n}
+round 2: at the wake, before the re-arm: MSI control 0080h, address 00000000h, data 0000h; command 0507h
+round 2: re-arm OK; after it vector 172h, address fee00000h, data 0072h (the connect's vector and data)
+round 2: the function after the re-arm: MSI control 0081h, address fee00000h, data 0072h (as the library reports)
+round 2: vector 172h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; KEPT across the sleep and re-armed, nothing lost
+sleep: the system reports S1 no, S2 no, S3 no, S4 yes
+sleep: hibernation file reserved (00000000)
+sleep: hibernation asked at round 2; SetSuspendState returned TRUE
+sleep: {n} hibernation(s) asked in round 2, {n} of them missing the run's trials with nothing lost
+round 3: sent 10000, delivered 10000, lost 0, duplicate 0, late 0, without a cause 0
+round 3: vector 172h, LAPIC ID 0, processor 0, other processor 0; disconnect OK; PASS
+total: 3 rounds, sent {n}, delivered {n}, lost 0, duplicate 0, late 0, without a cause 0
+latency: *
+rate: *
+target: vector 172h, LAPIC ID 0, processor 0 in every round
+RESULT PASS
+rc=0

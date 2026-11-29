@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NSOAKL.TXT: the commands of the long msgsoak rows (cmds in images.ini;
+# design record 02, section 6): the samples' driver on the edu, then the
+# soak of section 2.3's length, ten minutes of rounds of 10000 triggers, with
+# the disk load. Run without an expected file: the number of rounds that
+# fit in ten minutes differs from run to run.
+msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msgsoak /own /m:10 /load

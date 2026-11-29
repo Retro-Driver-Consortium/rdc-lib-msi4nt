@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NDARK.TXT: the commands of the "-dark" rows (cmds in images.ini): as M4NGONE.TXT,
+# but nothing is unplugged: the filter switches the port's slot off with its power
+# indicator left on, on which the emulator keeps the device without power, and it
+# reads all ones; Windows is not told, and the device is then disabled (a removal
+# Windows reports to the driver, of a device that no longer answers). The driver
+# writes what its two configuration routes return at the removal, and how the
+# connection ended, to the debug console.
+msginst c:\m4n\M4NFG.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+m4nfltc cut dark
+cmd /c c:\m4n\M4NWAIT.BAT 5
+m4nfltc disable "PCI\VEN_1234&DEV_11E8"
+cmd /c c:\m4n\M4NWAIT.BAT 20
+m4nfltc log
+msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst -q msgtest

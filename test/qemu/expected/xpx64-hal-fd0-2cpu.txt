@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: MPL-2.0
+# xpx64-hal-fd0-2cpu: Windows XP Professional x64 Edition SP2, ?,
+# the HAL the base system was installed on.
+# Machine q35, 2 processors. The output of m4nqemu.py run xpx64-hal-fd0 2 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NFD0.TXT in place of the usual seven.
+# The last block is made by the script from the debug console's log: the test driver's
+# verdict lines, and as "rc=" the number of them that say FAIL.
+== msginst c:\m4n\M4NFT.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== m4nfltc log
+filter: the filter is added to a device
+filter: pnp start: succeeded below; memory fea00000 length 100000, interrupt 21 (vector 171h, IRQL 7)
+rc=0
+== m4nfltc power d3
+m4nfltc: power d3 done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 4
+rc=0
+== m4nfltc chain
+m4nfltc: chain asked done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 8
+rc=0
+== m4nfltc power d0
+m4nfltc: power d0 done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 6
+rc=0
+== m4nfltc log
+filter: the filter asks for a device set-power to D3 (PoRequestPowerIrp); no system power request is behind it
+filter: power set device D3: passed down
+filter: power: the set-power to D3 the filter asked for was completed, status 00000000
+filter: the filter asks for a device set-power to D0 (PoRequestPowerIrp); no system power request is behind it
+filter: power set device D0: passed down
+filter: power set device D0: on its way back up through the filter, which asks for D3 at once (PoRequestPowerIrp)
+filter: power set device D3: passed down
+filter: power: the set-power to D3 the filter asked for was completed, status 00000000
+filter: power: the set-power to D0 the filter asked for was completed, status 00000000
+filter: the filter asks for a device set-power to D0 (PoRequestPowerIrp); no system power request is behind it
+filter: power set device D0: passed down
+filter: power: the set-power to D0 the filter asked for was completed, status 00000000
+rc=0
+== m4nfltc power d3
+m4nfltc: power d3 done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 4
+rc=0
+== m4nfltc hold 30000 d0
+m4nfltc: hold 30000 done
+rc=0
+== m4nfltc power d0
+m4nfltc: power d0 done
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 3
+rc=0
+== msginst -r "PCI\VEN_1234&DEV_11E8"
+msginst: removing PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&11583659&0&28
+msginst: removed 1
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 6
+rc=0
+== m4nfltc log
+filter: the filter asks for a device set-power to D3 (PoRequestPowerIrp); no system power request is behind it
+filter: power set device D3: passed down
+filter: power: the set-power to D3 the filter asked for was completed, status 00000000
+filter: the filter asks for a device set-power to D0 (PoRequestPowerIrp); no system power request is behind it
+filter: power set device D0: HELD BY THE FILTER, as armed, for up to 30000 ms
+filter: pnp query-remove: passed down
+filter: pnp remove: a device set-power to D0 is held here; the remove is passed down first, and the held request completed after it
+filter: power set device D0: completed by the filter 2000 ms after the remove went down; the function driver above is still attached: it waited for this request
+filter: power: the set-power to D0 the filter asked for was completed, status 00000000
+rc=0
+== msginst -s
+msginst: rescan 0
+rc=0
+== cmd /c c:\m4n\M4NWAIT.BAT 15
+rc=0
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: at bus 0, device 5, function 0: PCI Device
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&11583659&0&28 status 0180200a problem 0 service <msgtest>
+msginst: listed 1
+rc=0
+== m4nfltc log
+filter: the filter is added to a device
+filter: pnp start: succeeded below; memory fea00000 length 100000, interrupt 21 (vector 171h, IRQL 7)
+rc=0
+== (host) debug console E9h: the test driver's verdict lines
+MT: history-read PASS
+MT: query PASS
+MT: bad-version PASS
+MT: bad-count PASS
+MT: bad-info PASS
+MT: pin-shared-refused PASS
+MT: intx-fallback PASS
+MT: connect PASS
+MT: msi-enabled PASS
+MT: msi-ping PASS
+MT: second-connect-in-use PASS
+MT: uninit-while-connected-in-use PASS
+MT: rearm PASS
+MT: disconnect PASS
+MT: msi-disabled PASS
+MT: no-isr-after-disconnect PASS
+MT: cycles PASS
+MT: connect-for-remove PASS
+MT: history-refusals PASS
+MT: history-read PASS
+MT: resume-rearm PASS
+MT: RESULT resume PASS
+MT: dx-after-d0-continuation-finished PASS
+MT: resume-rearm PASS
+MT: RESULT resume PASS
+MT: dx-after-d0-continuation-finished PASS
+MT: history-read PASS
+MT: history-read PASS
+MT: uninit-init-uninit PASS
+MT: uninit-mapping-released PASS
+MT: history-read PASS
+MT: history-read PASS
+MT: query PASS
+MT: bad-version PASS
+MT: bad-count PASS
+MT: bad-info PASS
+MT: pin-shared-refused PASS
+MT: intx-fallback PASS
+MT: connect PASS
+MT: msi-enabled PASS
+MT: msi-ping PASS
+MT: second-connect-in-use PASS
+MT: uninit-while-connected-in-use PASS
+MT: rearm PASS
+MT: disconnect PASS
+MT: msi-disabled PASS
+MT: no-isr-after-disconnect PASS
+MT: cycles PASS
+MT: connect-for-remove PASS
+MT: history-refusals PASS
+MT: history-read PASS
+rc=0

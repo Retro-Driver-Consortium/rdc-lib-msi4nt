@@ -1,0 +1,28 @@
+Microsoft (R) COFF Binary File Dumper Version 6.00.8447
+Dump of file fixture-module-case.sys
+
+File Type: EXECUTABLE IMAGE
+
+  Section contains the following imports:
+
+    NTOSKRNL.EXE
+                 14010 Import Address Table
+                 1704C Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                 1F9  KeSetEvent
+                         294 KeWaitForSingleObject
+
+    hal.dll
+                 14000 Import Address Table
+                 1703C Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                  4A  KfRaiseIrql
+
+  Summary
+
+        1000 .data
+        1000 INIT

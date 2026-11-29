@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+# MSGSOAK.TXT: the msgsoak command lines of NT 4.0's soak cell "msgsoak"
+# (nt4.ini; m4nprobe.py; design record 02, section 6), run against the
+# legacy sample driver after m4nload has started it: rounds with the second
+# connect, and rounds with a disk kept busy. NT 4.0 has no Plug and Play and
+# no sleeping state, and the legacy driver is built once: no cycle of the
+# device, no hibernation and no second driver are asked for here.
+# m4nnt3.py's cell of the same name runs these lines on NT 3.5, 3.51 and
+# 3.1 (design record 02, section 6.6).
+msgsoak /own /r:5 /n:10000 /second
+msgsoak /own /r:3 /n:10000 /load

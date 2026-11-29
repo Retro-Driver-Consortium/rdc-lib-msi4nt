@@ -1,0 +1,34 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; The amd64 kernel and HAL imports of msgsmpl.sys and msgsmp2.sys.
+; build.cmd checks these names and test/build/imports-default-amd64.txt.
+; The x86 build uses imports-x86.txt.
+HAL.dll!KeStallExecutionProcessor
+ntoskrnl.exe!IoAcquireCancelSpinLock
+ntoskrnl.exe!IoAcquireRemoveLockEx
+ntoskrnl.exe!IoAttachDeviceToDeviceStack
+ntoskrnl.exe!IoCreateDevice
+ntoskrnl.exe!IoCreateSymbolicLink
+ntoskrnl.exe!IoDeleteDevice
+ntoskrnl.exe!IoDeleteSymbolicLink
+ntoskrnl.exe!IoDetachDevice
+ntoskrnl.exe!IoGetDeviceProperty
+ntoskrnl.exe!IoInitializeRemoveLockEx
+ntoskrnl.exe!IoReleaseCancelSpinLock
+ntoskrnl.exe!IoReleaseRemoveLockAndWaitEx
+ntoskrnl.exe!IoReleaseRemoveLockEx
+ntoskrnl.exe!IofCompleteRequest
+ntoskrnl.exe!KeAcquireSpinLockAtDpcLevel
+ntoskrnl.exe!KeAcquireSpinLockRaiseToDpc
+ntoskrnl.exe!KeClearEvent
+ntoskrnl.exe!KeDelayExecutionThread
+ntoskrnl.exe!KeReadStateEvent
+ntoskrnl.exe!KeReleaseSpinLock
+ntoskrnl.exe!KeReleaseSpinLockFromDpcLevel
+ntoskrnl.exe!KeSetSystemAffinityThread
+ntoskrnl.exe!KeWaitForMultipleObjects
+ntoskrnl.exe!PoCallDriver
+ntoskrnl.exe!PoRequestPowerIrp
+ntoskrnl.exe!PoSetPowerState
+ntoskrnl.exe!PoStartNextPowerIrp
+ntoskrnl.exe!SeSinglePrivilegeCheck

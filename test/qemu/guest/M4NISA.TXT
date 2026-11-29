@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NISA.TXT: the commands of the images that look into the claimed ISA
+# interrupt with the test driver (cmds in images.ini): the claim in the
+# library's own order, then, installed over it, the claim of IRQ 3 as the
+# user's choice. The driver writes each IRQ's reason and its checks to the
+# debug console.
+msginst c:\m4n\M4NISA.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst c:\m4n\M4NISAO.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"

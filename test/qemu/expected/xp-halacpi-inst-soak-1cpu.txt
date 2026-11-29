@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+# xp-halacpi-inst-soak-1cpu: Windows XP Professional SP3, ?,
+# the HAL the base system was installed on.
+# Machine q35, 1 processor. The output of m4nqemu.py run xp-halacpi-inst-soak 1 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+# Its batch runs the commands of guest/M4NSOAKN.TXT in place of the usual seven.
+# The interrupt Windows gives the device is not compared: on this HAL it changes from
+# one start to the next.
+== msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msgsoak /own /r:3 /n:10000
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode none; query OK: MSI 1, MSI-X 0
+line: vector *, IRQL *, level, shared
+soak: 3 rounds of 10000 triggers, source own, gap 100 ms
+round 1: claim not called, connect HAL_UNSUPPORTED: msi4nt has no path on this HAL
+RESULT NOT APPLICABLE
+  msi4nt refused the connect: this is a clean-refusal row
+rc=6

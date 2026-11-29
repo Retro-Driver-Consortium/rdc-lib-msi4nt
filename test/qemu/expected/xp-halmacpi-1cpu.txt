@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: MPL-2.0
+# xp-halmacpi-1cpu: Windows XP Professional SP3, halmacpi.dll,
+# the HAL the base system was installed on.
+# Machine q35, 1 processor. The output of m4nqemu.py run xp-halmacpi 1 must be these command
+# blocks, line for line; "*" stands for any text; "rc=" is the exit code of the block's
+# command. Made by m4nqemu.py expect from one run.
+== msginst c:\m4n\msgsmpl.inf "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst: installed
+rc=0
+== msginst -l "PCI\VEN_1234&DEV_11E8"
+msginst: at bus 0, device 5, function 0: msi4nt sample device (edu, msgsmpl)
+msginst: device PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10\3&11583659&0&28 status 0180200a problem 0 service <msgsmpl>
+msginst: listed 1
+rc=0
+== msginfo
+Windows: 5.1 build 2600 Service Pack 3
+Start options: NOEXECUTE=OPTIN  FASTDETECT
+HAL file: C:\WINDOWS\system32\hal.dll
+HAL: halmacpi.dll
+HAL version: 5.1.2600.5512 (xpsp.080413-2111)
+msi4nt: version 1, initialise OK, mode fake IRQ
+Processors: 00000001
+00:00.0  8086:29c0  class 060000  -
+00:01.0  1234:1111  class 030000  -
+00:05.0  1234:11e8  class 00ff00  MSI at 40h: 1 message(s), 64-bit
+00:1e.0  8086:7010  class 010180  -
+00:1f.0  8086:2918  class 060100  -
+00:1f.2  8086:2922  class 010601  MSI at 80h: 1 message(s), 64-bit
+00:1f.3  8086:2930  class 0c0500  -
+PCI functions: 7, with MSI or MSI-X: 2
+RESULT USABLE
+rc=0
+== msgping /own
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim not called, connect OK, path msi4nt
+run 1: route own line
+run 1: vector 183h, IRQL 7, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 0083
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release not called, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== msgping /isa
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim OK (IRQ 3), connect OK, path msi4nt
+run 1: route ISA IRQ 3
+run 1: vector 1b2h, IRQL 10, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 00b2
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release OK, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== msgping
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim OK (IRQ 3), connect OK, path msi4nt
+run 1: route ISA IRQ 3
+run 1: vector 1b2h, IRQL 10, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 00b2
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release OK, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0
+== msgping /nofallback
+device MSGSMPL0: 00:05.0 1234:11e8, back-end edu
+msi4nt: version 1, initialise OK, mode fake IRQ; query OK: MSI 1, MSI-X 0
+line: vector 183h, IRQL 7, level, shared
+run 1: claim OK (IRQ 3), connect OK, path msi4nt
+run 1: route ISA IRQ 3
+run 1: vector 1b2h, IRQL 10, affinity 00000001, run on processor 0, granted 1, address fee00000 (LAPIC ID 0), data 00b2
+run 1: sent 1000, delivered 1000, lost 0, duplicate 0, late 0
+run 1: routine entries 1000, with the device's cause 1000, without 0
+run 1: latency *
+run 1: bus master 1; in 100 ms masked, before the disconnect: the device's cause 0, other entries 0
+run 1: disconnect OK, release OK, enable after clear (MSI found, MSI-X absent)
+RESULT PASS
+rc=0

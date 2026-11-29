@@ -1,0 +1,40 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; Windows 98 SE and ME test package for the QEMU edu PCI device.
+
+[Version]
+Signature="$CHICAGO$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+
+[Manufacturer]
+%Prov%=Models
+
+[Models]
+%DescEdu%=Edu,PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10,PCI\VEN_1234&DEV_11E8
+
+[SourceDisksNames]
+1=%Disk%,,0
+
+[SourceDisksFiles]
+msgsmpl.sys=1
+
+[DestinationDirs]
+Edu.Files=10,system32\drivers
+
+[Edu]
+CopyFiles=Edu.Files
+AddReg=Edu.Reg
+
+[Edu.Files]
+msgsmpl.sys
+
+[Edu.Reg]
+HKR,,DevLoader,,*NTKERN
+HKR,,NTMPDriver,,msgsmpl.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+DescEdu="msi4nt edu sample"
+Disk="msi4nt sample files"

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NLIFE.TXT: the commands of the lifecycle rows (cmds in images.ini):
+# the test driver with the work of the stop query and of its cancel run
+# once by the driver itself at the end of its start, and the device node's
+# state after it. The driver writes its checks and every PnP request it is
+# sent to the debug console.
+msginst c:\m4n\M4NLQ.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msginst -l "PCI\VEN_1234&DEV_11E8"

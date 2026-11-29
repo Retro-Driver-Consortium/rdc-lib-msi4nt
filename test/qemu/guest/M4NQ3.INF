@@ -1,0 +1,65 @@
+; SPDX-License-Identifier: MPL-2.0
+; M4NQ3.INF - installs the test driver on QEMU's edu device with the driver key's
+; values of the two readings of the roadmap's question Q3 that close Phase 2 (design
+; record 01, section 2): RollLeg 1, a connect made to fail at each step it can fail
+; at and what it leaves; EoiLeg 1, a thousand messages for the emulator's count of
+; EOI writes. The image is msgtestq.sys, the hosted build with those legs, which the
+; rows stage under the name msgtest.sys. For the "-q3" rows of test/qemu; in no
+; release.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/23/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models,NTamd64
+
+[Models]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[Models.NTamd64]
+%Desc%=Inst,PCI\VEN_1234&DEV_11E8
+
+[DestinationDirs]
+DefaultDestDir=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msgtest.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+DelReg=Inst.Del
+AddReg=Inst.Reg
+
+[Inst.Del]
+HKR,,Rebalance
+HKR,,SelfQuery
+HKR,,HeldLeg
+HKR,,IdtLeg
+
+[Inst.Reg]
+HKR,,RollLeg,0x00010001,1
+HKR,,EoiLeg,0x00010001,1
+
+[Inst.Files]
+msgtest.sys
+
+[Inst.Services]
+AddService=msgtest,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgtest.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+Desc="msi4nt test device (edu, msgtest, the roll-back and the EOI leg)"
+Disk="msi4nt test files"

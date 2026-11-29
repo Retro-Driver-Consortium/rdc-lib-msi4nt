@@ -1,0 +1,13 @@
+; imports-probe-control.txt - the routines the NT 4.0 load probe's control
+; (test/build/probe.c without PROBE_LIBRARY; design record 01, section 7,
+; step 2) imports, as module!routine. Every one is declared by the NT 4.0
+; DDK's NTDDK.H and is in its NTOSKRNL.LIB. test/build/run.cmd nt4 fails
+; when the control imports anything else or any of these is missing, and
+; checks each probe against these names and imports-classic.txt together.
+; SPDX-License-Identifier: MPL-2.0
+ntoskrnl.exe!DbgPrint
+ntoskrnl.exe!IoCreateDevice
+ntoskrnl.exe!IoCreateSymbolicLink
+ntoskrnl.exe!IoDeleteDevice
+ntoskrnl.exe!IoDeleteSymbolicLink
+ntoskrnl.exe!IofCompleteRequest

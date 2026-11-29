@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NREBP.TXT: the commands of the rebalance rows on a PIC-mode HAL (cmds in images.ini):
+# the test driver asks the PnP manager for one resource rebalance after its
+# start; the list waits for what follows and then gives the device node's
+# state. These rows have no expected file: what the installation's line
+# says depends on when the device's removal lands.
+msginst c:\m4n\M4NLRP.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+cmd /c c:\m4n\M4NWAIT.BAT 20
+msginst -l "PCI\VEN_1234&DEV_11E8"

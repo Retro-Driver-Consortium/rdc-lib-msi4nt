@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MPL-2.0
+# M4NFPW2.TXT: the commands of the "-fpw" rows on the systems where no power
+# query reaches the test device (cmds in images.ini): Windows 2000, and any
+# system with no ACPI tables or on the Standard PC HAL. Cells 3 and 4 of
+# M4NFPW.TXT, which says what each is, and before them one attempt at cell
+# 1, with standby asked for, not forced (2000 has no command that enables
+# hibernation). On 2000 with ACPI the display adapter's driver refuses the
+# standby before the test device is asked, and 2000 says so in a dialog,
+# whose words the program prints before it closes it; a system with no
+# sleeping state refuses the request itself. The filter is disarmed again
+# afterwards.
+msginst c:\m4n\M4NFS.INF "PCI\VEN_1234&DEV_11E8&SUBSYS_11001AF4&REV_10"
+msgping /own
+m4nfltc log
+m4nfltc arm qsys
+m4nfltc sleep standby
+m4nfltc log
+m4nfltc arm qsys 0
+m4nfltc power d3
+cmd /c c:\m4n\M4NWAIT.BAT 4
+msgping /own
+m4nfltc power d0
+cmd /c c:\m4n\M4NWAIT.BAT 4
+m4nfltc log
+msgping /own
+m4nfltc hold 20000
+m4nfltc power d3
+cmd /c c:\m4n\M4NWAIT.BAT 4
+msginst -r "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+msginst -s
+cmd /c c:\m4n\M4NWAIT.BAT 15
+msginst -l "PCI\VEN_1234&DEV_11E8"
+m4nfltc log
+msgping /own
