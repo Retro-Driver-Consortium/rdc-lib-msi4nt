@@ -40,7 +40,7 @@ reviewed for copying are in
   `test\build\run.cmd` (every configuration, as C and as C++, with its
   import check). The host runner also runs the [release checks](releases/README.md)
   when Python 3.7 or later, Git with `git archive --mtime` support, a
-  `.git` checkout and the local `v1.0.0` tag are available.
+  `.git` checkout and the local `v1.1.0` tag are available.
 - Each fact has one owner document, and the others link to it. A change
   of decision updates that document; an answered roadmap question moves
   to the document that owns its subject.

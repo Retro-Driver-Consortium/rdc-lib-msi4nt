@@ -50,11 +50,13 @@ as the msi4hlpr kernel service, system start, on NT unless the driver
 supplies Resolve. The tested WDMHOST build supplies the endpoint.
 A host that lacks it can load the helper as a hosted image.
 
-Host tests cover MsgIrqpNtVerdict and MsgIrqpHelperReplyOk as well as
-record 15's classic reader and run-time choices. These checks do not
-establish guest loading or MSI delivery. Record 16 section 10 lists
-the WDM/helper guest results and remaining checks. Record 15 lists
-the same-binary classic readings owed.
+Host tests cover the platform gate before WDM version probing,
+including a poisoned host table, unrecognized platform values and the
+original table size. They also cover helper replies and record 15's
+classic reader and run-time choices. These checks do not establish
+guest loading or MSI delivery. Record 16 section 10 lists the WDM/helper
+guest results and remaining checks. Record 15 lists the same-binary
+classic readings owed.
 
 ### Automatic ISA claim
 
@@ -266,7 +268,7 @@ MSI).
   `MSI4NT_DATE` is older than the last commit that touched the header.
   It then uses Python 3.7 or later and Git with `git archive --mtime`
   support to verify the package, rebuild its ZIP from the local
-  `v1.0.0` tag and run the release verifier tests. By default, missing
+  `v1.1.0` tag and run the release verifier tests. By default, missing
   Python, Git, the checkout or the local tag produces a warning and
   the host tests continue. Passing a ZIP path requires release
   verification and checks that archive.
@@ -283,9 +285,9 @@ MSI).
   Publication is on for class 4 and classic unless NO_PUBLISH; system 0
   does not publish. Before 2000 registry and thread handles omit
   OBJ_KERNEL_HANDLE and close within the same library call. Publication
-  guest readings remain owed. The NT verdict requires WDM 1.10 AND
-  ProductOptions, including on 9x with the WDM 1.20 supplement; missing
-  lookup on NT reports InitReason 8. Record 16 owns these checks.
+  guest readings remain owed. The WDM image checks the platform
+  before it asks the WDM level. Missing lookup on qualifying NT reports
+  InitReason 8. Record 16 owns these checks.
   The earlier C++ configuration set was run on 2026-11-21 with Visual C++ 6.0 and
   the 2000 DDK (x86) and WDK 7.1 (amd64): every configuration compiles
   and links as C++ with no warning at `/W3 /WX`, and each C++ image

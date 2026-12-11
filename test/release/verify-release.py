@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
 
-"""Verify the msi4nt 1.0.0 package in a checkout and optionally in a ZIP."""
+"""Verify the msi4nt 1.1.0 package in a checkout and optionally in a ZIP."""
 
 import argparse
 from datetime import datetime
@@ -14,7 +14,7 @@ from zipfile import BadZipFile, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 TAG = f"refs/tags/v{VERSION}"
 RELEASE = f"releases/{VERSION}"
 ARCHIVE = f"msi4nt-{VERSION}.zip"
@@ -86,7 +86,7 @@ def verify_tree():
             "Unexpected sample INF DriverVer")
     require(b"msi4nt 1 (c) 2026 Yeo Kheng Meng" in files["sample/msgdemo.sys"],
             "Sample driver signature is missing")
-    require(b"MSI4NT Monitor 1.0.0" in files["sample/M4NMON.EXE"],
+    require(b"MSI4NT Monitor 1.1.0" in files["sample/M4NMON.EXE"],
             "Sample Monitor title is missing")
     checksum = (ROOT / ARCHIVE_CHECKSUM).read_bytes()
     require(checksum == git("cat-file", "blob", f"{commit}:{ARCHIVE_CHECKSUM}"),

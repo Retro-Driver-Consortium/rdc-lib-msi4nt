@@ -4,8 +4,8 @@
  * msi4nt.h - message-signaled interrupts for Windows NT drivers before
  * Vista, with an API shaped like Vista's IoConnectInterruptEx.
  *
- * Version 1.0.0
- * Last edited 2026-11-29
+ * Version 1.1.0
+ * Last edited 2026-12-11
  *
  * The contract is docs/using/api.md; the delivery path is design record 01
  * (docs/contributing/design/01-fake-irq.md), the hosted build and amd64
@@ -38,13 +38,13 @@
  * "Commits and credit"); test/host/check-header.ps1 holds them equal.
  * MSI4NT_VERSION, the integer the signature embeds, is the major number. */
 #define MSI4NT_VERSION_MAJOR 1
-#define MSI4NT_VERSION_MINOR 0
+#define MSI4NT_VERSION_MINOR 1
 #define MSI4NT_VERSION_PATCH 0
 #define MSI4NT_VERSION MSI4NT_VERSION_MAJOR
 #define MSI4NT_VERSION_STRING MSI4NT_STR(MSI4NT_VERSION_MAJOR) "."     MSI4NT_STR(MSI4NT_VERSION_MINOR) "." MSI4NT_STR(MSI4NT_VERSION_PATCH)
 /* major * 10000 + minor * 100 + patch, for #if comparisons. */
 #define MSI4NT_VERSION_NUM (MSI4NT_VERSION_MAJOR * 10000 +     MSI4NT_VERSION_MINOR * 100 + MSI4NT_VERSION_PATCH)
-#define MSI4NT_DATE "2026-11-29"
+#define MSI4NT_DATE "2026-12-11"
 
 /* The signature every image that compiles the implementation carries
  * (docs/using/api.md, "The signature"): the library's name, the header
@@ -291,12 +291,19 @@ typedef VOID (__stdcall *MSGIRQ_FREE_ROUTINE)(PVOID HostContext, PVOID Block);
 typedef ULONG (__stdcall *MSGIRQ_CONFIG_ROUTINE)(PVOID ConfigContext, ULONG Offset,
                                                 PVOID Buffer, ULONG Length);
 
+/* Optional WDM platform facts. Zero the host table before filling it in.
+ * Only the two exact magic values supply an answer. */
+#define MSGIRQ_PLATFORM_UNKNOWN 0UL
+#define MSGIRQ_PLATFORM_VMM     0x4D56346DUL  /* "m4VM" in little-endian byte order */
+#define MSGIRQ_PLATFORM_NT      0x544E346DUL  /* "m4NT" in little-endian byte order */
+
 typedef struct _MSGIRQ_HOST {
     ULONG Size;
     PVOID HostContext;
     MSGIRQ_RESOLVE_ROUTINE Resolve;
     MSGIRQ_ALLOCATE_ROUTINE Allocate;
     MSGIRQ_FREE_ROUTINE Free;
+    ULONG Platform;                     /* Optional MSGIRQ_PLATFORM_* magic */
 } MSGIRQ_HOST;
 
 /* The helper's protocol (design record 16, section 4). MSI4HLPR.SYS
@@ -576,13 +583,15 @@ MSI4NT_C_ASSERT(event_size, sizeof(MSGIRQ_EVENT) == 32);
 MSI4NT_C_ASSERT(event_kind, FIELD_OFFSET(MSGIRQ_EVENT, Kind) == 12);
 MSI4NT_C_ASSERT(event_arg, FIELD_OFFSET(MSGIRQ_EVENT, Arg) == 16);
 MSI4NT_C_ASSERT(history_size, sizeof(MSGIRQ_HISTORY) == 32);
+MSI4NT_C_ASSERT(host_platform_size, sizeof(((MSGIRQ_HOST *)0)->Platform) == 4);
 #if defined(MSI4NT_X86)
 MSI4NT_C_ASSERT(entry_size, sizeof(MSGIRQ_MESSAGE_INFO_ENTRY) == 24);
 MSI4NT_C_ASSERT(entry_object, FIELD_OFFSET(MSGIRQ_MESSAGE_INFO_ENTRY, InterruptObject) == 20);
 MSI4NT_C_ASSERT(info_entries, FIELD_OFFSET(MSGIRQ_MESSAGE_INFO, MessageInfo) == 8);
 MSI4NT_C_ASSERT(line_size, sizeof(MSGIRQ_LINE_RESOURCE) == 20);
 MSI4NT_C_ASSERT(params_size, sizeof(MSGIRQ_CONNECT_PARAMS) == 80);
-MSI4NT_C_ASSERT(host_size, sizeof(MSGIRQ_HOST) == 20);
+MSI4NT_C_ASSERT(host_size_v1, FIELD_OFFSET(MSGIRQ_HOST, Platform) == 20);
+MSI4NT_C_ASSERT(host_size, sizeof(MSGIRQ_HOST) == 24);
 MSI4NT_C_ASSERT(access_size, sizeof(MSGIRQ_CONFIG_ACCESS) == 12);
 MSI4NT_C_ASSERT(isa_size_v1, FIELD_OFFSET(MSGIRQ_ISA_PARAMS, Pools) == 48);
 MSI4NT_C_ASSERT(isa_size, sizeof(MSGIRQ_ISA_PARAMS) == 108);
@@ -591,6 +600,8 @@ MSI4NT_C_ASSERT(isa_result, sizeof(MSGIRQ_ISA_RESULT) == 400);
 MSI4NT_C_ASSERT(isa_state, sizeof(MSGIRQ_ISA_STATE) == 28);
 MSI4NT_C_ASSERT(isa_state_v1, FIELD_OFFSET(MSGIRQ_ISA_STATE, MemberEntries) == MSGIRQ_ISA_STATE_V1_SIZE);
 #else
+MSI4NT_C_ASSERT(host_size_v1, FIELD_OFFSET(MSGIRQ_HOST, Platform) == 40);
+MSI4NT_C_ASSERT(host_size, sizeof(MSGIRQ_HOST) == 48);
 MSI4NT_C_ASSERT(entry_size, sizeof(MSGIRQ_MESSAGE_INFO_ENTRY) == 40);
 MSI4NT_C_ASSERT(entry_object, FIELD_OFFSET(MSGIRQ_MESSAGE_INFO_ENTRY, InterruptObject) == 32);
 MSI4NT_C_ASSERT(info_entries, FIELD_OFFSET(MSGIRQ_MESSAGE_INFO, MessageInfo) == 8);
@@ -1584,8 +1595,8 @@ static BOOLEAN MsgIrqpVectorIsApic(ULONG Vector)
  * WDMHOST.SYS reports WDM 1.10 on NT 3.1 to 4.0. Class 4 requires major
  * 3 or 4 and all three NT-family names. With major 5 or higher, the
  * WDM 6.0 answer selects class 6 or 5. A missing PsGetVersion leaves
- * class 0. The default and compatibility hosted x86 builds also use
- * ProductOptions to reject 9x with a WDM supplement (record 16).
+ * class 0. The platform gate rejects 9x before a WDM level is asked
+ * (record 16, section 4).
  * Class 4 checks each affinity arrival in MsgIrqpBoundWork. */
 #define MSGIRQP_NT_MAJOR_MIN 5UL
 #define MSGIRQP_CLASS4_CLASS 4UL
@@ -1910,15 +1921,29 @@ static BOOLEAN MsgIrqpClassicPicAllowed(BOOLEAN HaveVersion, ULONG Major)
 #endif
 
 #if !defined(MSI4NT_CLASSIC_NT) || defined(MSI4NT_HOST_TEST)
-/* Whether a WDM image runs on NT (design record 16, section 4): a WDM
- * level of 1.10 or more AND the SYSTEM hive's Control\ProductOptions key,
- * which every NT has and no 9x has. The level alone is not enough: a 9x
- * layer may raise it (rdc-winwdm's WDM 1.20 supplement on 98 answers
- * 1.20), and on such a system nothing else is asked, whatever a driver's
- * Resolve could answer: the image serves no path there (class 0). */
-static BOOLEAN MsgIrqpNtVerdict(BOOLEAN Wdm110, BOOLEAN ProductOptions)
+/* A host's platform fact decides first. Without one, an x86 WDM image
+ * requires NT's kernel code selector before it asks a WDM question.
+ * The amd64 image has no VMM target (design record 16, section 4). */
+static BOOLEAN MsgIrqpIsNt(ULONG Platform, USHORT CodeSegment)
 {
-    return (BOOLEAN)(Wdm110 && ProductOptions);
+    if (Platform == MSGIRQ_PLATFORM_NT) {
+        return TRUE;
+    }
+    if (Platform == MSGIRQ_PLATFORM_VMM) {
+        return FALSE;
+    }
+#if defined(MSI4NT_X86)
+    return (BOOLEAN)(CodeSegment == 0x0008);
+#else
+    (VOID)CodeSegment;
+    return TRUE;
+#endif
+}
+
+static BOOLEAN MsgIrqpWdm110(ULONG Platform, USHORT CodeSegment)
+{
+    return (BOOLEAN)(MsgIrqpIsNt(Platform, CodeSegment) &&
+                     IoIsWdmVersionAvailable(1, 0x10));
 }
 #endif
 
@@ -6616,11 +6641,10 @@ typedef NTSTATUS (NTAPI *MSGIRQP_NT_OPEN_KEY)(PHANDLE Key, ACCESS_MASK Access,
                                               POBJECT_ATTRIBUTES Attributes);
 typedef NTSTATUS (NTAPI *MSGIRQP_NT_CLOSE)(HANDLE Handle);
 
-/* The variant that loads on 9x (design record 16, section 4): the same
- * test as the default image's MsgIrqpIsNt, its two routines asked of the
- * driver's Resolve, so that the import set of design record 03 does not
- * grow; a routine not answered is taken as "not NT". */
-static BOOLEAN MsgIrqpIsNt(VOID)
+/* With no host platform answer, confirm the x86 selector using the
+ * SYSTEM hive. The compatibility image asks its Resolve for the two
+ * routines, keeping the import set of design record 03. */
+static BOOLEAN MsgIrqpNtProductOptions(VOID)
 {
     static const WCHAR path[] = L"\\Registry\\Machine\\System\\CurrentControlSet\\Control\\ProductOptions";
     MSGIRQP_NT_OPEN_KEY open;
@@ -6630,9 +6654,6 @@ static BOOLEAN MsgIrqpIsNt(VOID)
     HANDLE key;
     NTSTATUS ns;
 
-    if (!IoIsWdmVersionAvailable(1, 0x10)) {
-        return FALSE;
-    }
     open = (MSGIRQP_NT_OPEN_KEY)MsgIrqpResolve(L"ZwOpenKey");
     close = (MSGIRQP_NT_CLOSE)MsgIrqpResolve(L"ZwClose");
     if (open == NULL || close == NULL) {
@@ -6651,7 +6672,7 @@ static BOOLEAN MsgIrqpIsNt(VOID)
         return FALSE;
     }
     (VOID)close(key);
-    return MsgIrqpNtVerdict(TRUE, TRUE);
+    return TRUE;
 }
 #endif
 
@@ -6662,23 +6683,16 @@ static BOOLEAN MsgIrqpIsNt(VOID)
 #define MSGIRQP_HELPER_FOUND    3UL
 #define MSGIRQP_HELPER_HOST     4UL             /* the driver's own Resolve: no look made */
 
-/* Design record 16, section 4. Whether this is NT, from routines Windows
- * 98, 98 SE and ME export: a WDM level below 1.10 is 98, 98 SE or ME; a
- * higher one (a 9x layer may raise it) is NT only when the SYSTEM hive,
- * loaded at boot on every NT and absent from 9x, has the key
- * Control\ProductOptions. The key is opened with OBJ_KERNEL_HANDLE and,
- * where the kernel refuses that bit (NT 3.1 to 4.0 under a WDM layer),
- * without it; the handle is closed at once. */
-static BOOLEAN MsgIrqpIsNt(VOID)
+/* The default image confirms an x86 selector with the same SYSTEM hive
+ * test when the host has given no platform answer. Try OBJ_KERNEL_HANDLE
+ * first, then retry without it on older kernels. Close the handle at once. */
+static BOOLEAN MsgIrqpNtProductOptions(VOID)
 {
     UNICODE_STRING name;
     OBJECT_ATTRIBUTES oa;
     HANDLE key;
     NTSTATUS ns;
 
-    if (!MsgIrqpNtVerdict(IoIsWdmVersionAvailable(1, 0x10), TRUE)) {
-        return FALSE;
-    }
     RtlInitUnicodeString(&name, L"\\Registry\\Machine\\System\\CurrentControlSet\\Control\\ProductOptions");
     InitializeObjectAttributes(&oa, &name, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
     ns = ZwOpenKey(&key, KEY_READ, &oa);
@@ -6691,7 +6705,7 @@ static BOOLEAN MsgIrqpIsNt(VOID)
         return FALSE;
     }
     (VOID)ZwClose(key);
-    return MsgIrqpNtVerdict(TRUE, TRUE);
+    return TRUE;
 }
 
 /* Design record 16, section 4: on NT, MmGetSystemRoutineAddress asked of
@@ -6712,12 +6726,6 @@ static VOID MsgIrqpHelperLook(VOID)
     } buffer;
     NTSTATUS ns;
 
-    MsgIrqpG.Find = NULL;
-    MsgIrqpG.NtNoKernelHandle = FALSE;
-    MsgIrqpG.HelperState = MSGIRQP_HELPER_NOT_NT;
-    if (!MsgIrqpIsNt()) {
-        return;
-    }
     MsgIrqpG.HelperState = MSGIRQP_HELPER_ABSENT;
     RtlInitUnicodeString(&name, MSI4HLPR_DEVICE_NAME);
     ns = IoGetDeviceObjectPointer(&name, FILE_READ_DATA, &file, &device);
@@ -6888,22 +6896,37 @@ static ULONG MsgIrqpSystem(VOID)
      * 03, section 2, which Windows 98 SE exports. */
     MSGIRQP_PS_GET_VERSION get;
     ULONG major;
+    ULONG platform = MsgIrqpG.Host.Platform;
+    USHORT selector = 0;
     BOOLEAN haveVersion;
     BOOLEAN ntNames = FALSE;
 
-    if (!IoIsWdmVersionAvailable(1, 0x10)) {
-        return MsgIrqpSystemClass(FALSE, FALSE, FALSE, 0, FALSE, (BOOLEAN)MSGIRQP_CLASS4);
-    }
-    /* Design record 16, section 4: a raised WDM level on 9x is not NT; no
-     * name is asked there, whoever would answer it. */
 #if MSGIRQP_HELPER
-    if (MsgIrqpG.HelperState == MSGIRQP_HELPER_NOT_NT ||
-        (MsgIrqpG.HelperState == MSGIRQP_HELPER_HOST && !MsgIrqpIsNt())) {
-        return MsgIrqpSystemClass(FALSE, FALSE, FALSE, 0, FALSE, (BOOLEAN)MSGIRQP_CLASS4);
+    MsgIrqpG.Find = NULL;
+    MsgIrqpG.NtNoKernelHandle = FALSE;
+    MsgIrqpG.HelperState = MSGIRQP_HELPER_NOT_NT;
+#endif
+#if defined(MSI4NT_X86)
+    __asm mov selector, cs
+#endif
+    if (!MsgIrqpWdm110(platform, selector)) {
+        return 0;
     }
-#elif defined(MSI4NT_LOADS_ON_9X)
-    if (!MsgIrqpIsNt()) {
-        return MsgIrqpSystemClass(FALSE, FALSE, FALSE, 0, FALSE, (BOOLEAN)MSGIRQP_CLASS4);
+#if MSGIRQP_HELPER || defined(MSI4NT_LOADS_ON_9X)
+    if (platform != MSGIRQ_PLATFORM_NT && !MsgIrqpNtProductOptions()) {
+        return 0;
+    }
+#endif
+#if MSGIRQP_HELPER
+    /* Without the registry test or a kernel version, use process-local
+     * handles for the no-lookup diagnostic, including on older NT. */
+    if (platform == MSGIRQ_PLATFORM_NT) {
+        MsgIrqpG.NtNoKernelHandle = TRUE;
+    }
+    if (MsgIrqpG.HaveHost && MsgIrqpG.Host.Resolve != NULL) {
+        MsgIrqpG.HelperState = MSGIRQP_HELPER_HOST;
+    } else {
+        MsgIrqpHelperLook();
     }
 #endif
     major = 0;
@@ -6911,6 +6934,11 @@ static ULONG MsgIrqpSystem(VOID)
     haveVersion = (BOOLEAN)(get != NULL);
     if (haveVersion) {
         (VOID)get(&major, NULL, NULL, NULL);
+#if MSGIRQP_HELPER
+        if (platform == MSGIRQ_PLATFORM_NT) {
+            MsgIrqpG.NtNoKernelHandle = (BOOLEAN)(major < MSGIRQP_NT_MAJOR_MIN);
+        }
+#endif
     }
 #if MSGIRQP_CLASS4
     /* The class-4 names are asked only where the version floor is not met
@@ -7008,12 +7036,27 @@ static ULONG MsgIrqpInitializeCall(const MSGIRQ_HOST *Host, PDRIVER_OBJECT Drive
         }
     }
     MsgIrqpG.HaveHost = FALSE;
+    MsgIrqpG.Host.Platform = MSGIRQ_PLATFORM_UNKNOWN;
     if (Host != NULL) {
-        if (Host->Size < sizeof(MSGIRQ_HOST) ||
+        ULONG platformOffset = FIELD_OFFSET(MSGIRQ_HOST, Platform);
+
+        if (Host->Size < platformOffset ||
             (Host->Allocate == NULL) != (Host->Free == NULL)) {
             return MSGIRQ_STATUS_INVALID_PARAMETER;
         }
-        MsgIrqpG.Host = *Host;
+        MsgIrqpG.Host.Size = Host->Size;
+        MsgIrqpG.Host.HostContext = Host->HostContext;
+        MsgIrqpG.Host.Resolve = Host->Resolve;
+        MsgIrqpG.Host.Allocate = Host->Allocate;
+        MsgIrqpG.Host.Free = Host->Free;
+        if (Host->Size >= platformOffset + sizeof(Host->Platform)) {
+            ULONG platform = Host->Platform;
+
+            /* Older source may set Size to sizeof but leave Platform unset. */
+            if (platform == MSGIRQ_PLATFORM_NT || platform == MSGIRQ_PLATFORM_VMM) {
+                MsgIrqpG.Host.Platform = platform;
+            }
+        }
         MsgIrqpG.HaveHost = TRUE;
     }
 #if defined(MSI4NT_LOADS_ON_9X)
@@ -7027,11 +7070,8 @@ static ULONG MsgIrqpInitializeCall(const MSGIRQ_HOST *Host, PDRIVER_OBJECT Drive
     KeInitializeEvent(&MsgIrqpG.PubLock, SynchronizationEvent, TRUE);
     MsgIrqpG.PubInitReason = 0;
 #endif
-#if defined(MSGIRQP_PUBLISH)
-    MsgIrqpPubInit();
-#endif
 #if defined(MSGIRQP_HISTORY) && defined(MSI4NT_LOADS_ON_9X) && defined(MSI4NT_X86)
-    MsgIrqpG.HistTime = (MSGIRQP_HIST_TIME)MsgIrqpResolve(L"KeQueryInterruptTime");
+    MsgIrqpG.HistTime = NULL;
 #endif
     MsgIrqpG.IsaDriver = DriverObject;
     MsgIrqpG.Initialized = TRUE;
@@ -7039,15 +7079,6 @@ static ULONG MsgIrqpInitializeCall(const MSGIRQ_HOST *Host, PDRIVER_OBJECT Drive
 #if !defined(MSI4NT_HOST_TEST)
 #if defined(MSI4NT_CLASSIC_NT)
     MsgIrqpClassicLook();                               /* design record 15, section 5 */
-#endif
-#if MSGIRQP_HELPER
-    if (MsgIrqpG.HaveHost && MsgIrqpG.Host.Resolve != NULL) {
-        MsgIrqpG.Find = NULL;
-        MsgIrqpG.NtNoKernelHandle = FALSE;
-        MsgIrqpG.HelperState = MSGIRQP_HELPER_HOST;
-    } else {
-        MsgIrqpHelperLook();                            /* design record 16, section 4 */
-    }
 #endif
     system = MsgIrqpSystem();
 #if MSGIRQP_HELPER
@@ -7062,6 +7093,7 @@ static ULONG MsgIrqpInitializeCall(const MSGIRQ_HOST *Host, PDRIVER_OBJECT Drive
 #endif
 #if defined(MSGIRQP_PUBLISH)
         if (MsgIrqpPublishes(system)) {
+            MsgIrqpPubInit();
             MsgIrqpPubRoutines();
         }
 #endif
@@ -7076,7 +7108,13 @@ static ULONG MsgIrqpInitializeCall(const MSGIRQ_HOST *Host, PDRIVER_OBJECT Drive
 #endif
 #if defined(MSGIRQP_PUBLISH)
     if (MsgIrqpPublishes(system)) {
-        MsgIrqpPubRoutines();                           /* system 0: nothing is published */
+        MsgIrqpPubInit();
+        MsgIrqpPubRoutines();
+    }
+#endif
+#if defined(MSGIRQP_HISTORY) && defined(MSI4NT_LOADS_ON_9X) && defined(MSI4NT_X86)
+    if (system != 0) {
+        MsgIrqpG.HistTime = (MSGIRQP_HIST_TIME)MsgIrqpResolve(L"KeQueryInterruptTime");
     }
 #endif
     MSI4NT_TRACE(("msi4nt: version %u system %lu\n", MSI4NT_VERSION, system));

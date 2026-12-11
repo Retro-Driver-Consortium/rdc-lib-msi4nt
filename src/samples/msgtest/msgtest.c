@@ -6306,8 +6306,8 @@ static ULONG MtInitialize(PDRIVER_OBJECT Driver)
 #if defined(MSI4NT_X86)
     MtFindLookup();
 #endif
+    RtlZeroMemory(&host, sizeof(host));
     host.Size = sizeof(host);
-    host.HostContext = NULL;
     host.Resolve = MtResolve;
     host.Allocate = MtAllocate;
     host.Free = MtFree;

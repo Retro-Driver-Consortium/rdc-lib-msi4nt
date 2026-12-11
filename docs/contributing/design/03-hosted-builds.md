@@ -139,6 +139,7 @@ typedef struct _MSGIRQ_HOST {
     MSGIRQ_RESOLVE_ROUTINE  Resolve;    /* hosted: required; else optional */
     MSGIRQ_ALLOCATE_ROUTINE Allocate;   /* hosted: required; else optional */
     MSGIRQ_FREE_ROUTINE     Free;       /* with Allocate */
+    ULONG Platform;                     /* optional MSGIRQ_PLATFORM_* magic */
 } MSGIRQ_HOST;
 
 typedef ULONG (__stdcall *MSGIRQ_CONFIG_ROUTINE)(PVOID ConfigContext, ULONG Offset,
@@ -153,10 +154,16 @@ typedef struct _MSGIRQ_CONFIG_ACCESS {
 
 - `MsgIrqInitialize(const MSGIRQ_HOST *Host)` and
   `MsgIrqInitializeForDriver(Host, DriverObject)` copy the table. `Host`
-  may be NULL in a default build. In a hosted build a NULL `Host`, a `Size`
-  smaller than the header's, or a missing required routine fails
-  initialisation with `MSGIRQ_STATUS_INVALID_PARAMETER` and leaves the mode
-  `MSGIRQ_MODE_NONE`.
+  may be NULL in a default build. A supplied `Size` must cover the original
+  table through `Free`. A missing table or required routine in a compatibility
+  hosted build fails initialisation with `MSGIRQ_STATUS_INVALID_PARAMETER`
+  and leaves the mode `MSGIRQ_MODE_NONE`.
+- **`Platform`** is read only when `Size` covers the full field.
+  Only the exact NT and VMM magic values supply an answer. All other
+  values use the same detection as the original table. Zero-initialize
+  the table before assigning its fields.
+  [Record 16](16-default-image-and-helper.md#4-the-helper-its-protocol-and-the-nt-test)
+  describes the platform check before WDM version or routine lookup.
 - **`Resolve`** returns the routine's address or NULL. It is called only
   during initialisation through either entry point, at `PASSIVE_LEVEL`.
   A default build that is given one uses it instead of

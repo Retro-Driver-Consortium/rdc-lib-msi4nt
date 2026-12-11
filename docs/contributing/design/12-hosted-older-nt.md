@@ -123,9 +123,8 @@ The NT-family test uses those names plus `PsGetVersion`. Windows 98,
 rdc-winwdm's `scripts/imports/systems` catalogs (`w98fe`, `w98se`, `me`,
 `ntkern.exp`) are inferred from name strings in `NTKERN.VXD`, not an
 export directory. Its VMM backend (95 and the 98/ME supplement) answers
-only `KeQueryActiveProcessors` of these four names. Record 16 adds the
-ProductOptions check for the default and compatibility hosted builds
-when a supplement raises the reported WDM level.
+only `KeQueryActiveProcessors` of these four names. The platform gate
+in record 16 excludes VMM before the image asks the WDM level.
 
 The WDM 1.10 floor gates the library's MSI path. WDMHOST reports 1.10 on
 NT 3.1 to 4.0 (rdc-winwdm record 0003). Stock Windows 98 and 98 SE

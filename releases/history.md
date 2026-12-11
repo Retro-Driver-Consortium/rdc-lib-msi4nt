@@ -1,5 +1,18 @@
 # Release history
 
+## 1.1.0
+
+A host driver may now state the platform in the optional `Platform` field
+at the end of `MSGIRQ_HOST`: `MSGIRQ_PLATFORM_NT` or `MSGIRQ_PLATFORM_VMM`,
+each an exact magic value. With an NT answer the library asks the WDM
+version only on NT. Any other value, a stray one included, counts as
+unknown and takes the detection path of 1.0.0, so a host built for 1.0.0
+works unchanged. The [API](../docs/using/api.md#routine-lookup-and-the-helper)
+has the contract.
+
+The package holds the library and the rebuilt
+[MSI4NT Monitor demo](../docs/using/msi4nt-monitor.md), as 1.0.0 did.
+
 ## 1.0.0
 
 First release of msi4nt, a single C header for connecting PCI MSI and

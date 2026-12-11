@@ -204,6 +204,16 @@ static void HostMmioWrite(volatile ULONG *r, ULONG v)
 #define MSGIRQP_MMIO_READ(r) HostMmioRead(r)
 #define MSGIRQP_MMIO_WRITE(r, v) HostMmioWrite((r), (v))
 
+static ULONG Wdm110Calls;
+static BOOLEAN Wdm110Available;
+
+static BOOLEAN IoIsWdmVersionAvailable(UCHAR Major, UCHAR Minor)
+{
+    CHECK(Major == 1 && Minor == 0x10);
+    Wdm110Calls++;
+    return Wdm110Available;
+}
+
 #define MSI4NT_HOST_TEST
 #include "msi4nt.h"
 
@@ -4576,7 +4586,7 @@ static void TestClass4NtNames(void)
 
 /* Stock 98, 98 SE and Me miss the WDM 1.10 floor. Also exercise class
  * selection with a raised WDM answer and missing NT routines.
- * TestNtAndHelper separately covers the ProductOptions check. */
+ * TestNtAndHelper separately covers the platform gate before the WDM probe. */
 static void TestWin9x(void)
 {
     ULONG build, wdm60, have, names, i;
@@ -4879,38 +4889,39 @@ static void TestClassicChoices(void)
     printf("classic choice tests: %lu checks\n", (ULONG)checks - before);
 }
 
-/* Model the WDM detection order. A rejected NT verdict supplies only
- * false inputs to SystemClass, as MsgIrqpSystem does; it never evaluates
- * version or class-4 resolver answers. Count those downstream calls. */
-static ULONG ModelSystem(BOOLEAN Wdm110, BOOLEAN ProductOptions, ULONG *ResolverCalls)
-{
-    if (!MsgIrqpNtVerdict(Wdm110, ProductOptions)) {
-        return MsgIrqpSystemClass(FALSE, FALSE, FALSE, 0, FALSE, TRUE);
-    }
-    (*ResolverCalls)++;
-    return MsgIrqpSystemClass(TRUE, FALSE, TRUE, 4, TRUE, TRUE);
-}
-
 static void TestNtAndHelper(void)
 {
-    ULONG wdm, product, calls;
+    static const struct {
+        ULONG Platform;
+        USHORT Selector;
+        BOOLEAN Nt;
+    } cases[] = {
+        { MSGIRQ_PLATFORM_VMM,     0x0008, FALSE },
+        { MSGIRQ_PLATFORM_VMM,     0x0028, FALSE },
+        { MSGIRQ_PLATFORM_NT,      0x0008, TRUE },
+        { MSGIRQ_PLATFORM_NT,      0x0000, TRUE },
+        { MSGIRQ_PLATFORM_UNKNOWN, 0x0008, TRUE },
+#if defined(MSI4NT_X86)
+        { MSGIRQ_PLATFORM_UNKNOWN, 0x0028, FALSE },
+        { MSGIRQ_PLATFORM_UNKNOWN, 0x0000, FALSE },
+        { 99,                      0x0028, FALSE },
+#else
+        { MSGIRQ_PLATFORM_UNKNOWN, 0x0000, TRUE },
+#endif
+    };
+    ULONG i, wdm;
     ULONG before = checks;
     MSI4HLPR_REPLY r;
 
-    for (wdm = 0; wdm < 2; wdm++) {
-        for (product = 0; product < 2; product++) {
-            BOOLEAN expected = (BOOLEAN)(wdm == 1 && product == 1);
-            CHECK(MsgIrqpNtVerdict((BOOLEAN)wdm, (BOOLEAN)product) == expected);
-            calls = 0;
-            CHECK(ModelSystem((BOOLEAN)wdm, (BOOLEAN)product, &calls) ==
-                  (expected ? 4UL : 0UL));
-            CHECK(calls == (expected ? 1UL : 0UL));
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        for (wdm = 0; wdm < 2; wdm++) {
+            Wdm110Available = (BOOLEAN)wdm;
+            Wdm110Calls = 0;
+            CHECK(MsgIrqpWdm110(cases[i].Platform, cases[i].Selector) ==
+                  (BOOLEAN)(cases[i].Nt && Wdm110Available));
+            CHECK(Wdm110Calls == (cases[i].Nt ? 1UL : 0UL));
         }
     }
-    /* 98 with the WDM 1.20 supplement: even plausible NT names cannot
-     * supply NT inputs to the classifier or reach resolver calls. */
-    calls = 0;
-    CHECK(ModelSystem(TRUE, FALSE, &calls) == 0 && calls == 0);
     memset(&r, 0, sizeof(r));
     r.Size = sizeof(r);
     r.Magic = MSI4HLPR_MAGIC;
@@ -5057,9 +5068,101 @@ static void TestInitializeOwner(void)
     CHECK(!MsgIrqpG.Initialized && MsgIrqpG.IsaDriver == NULL);
     CHECK(InitOwnerAtLock == driver && InitOwnerAtUnlock == NULL);
 
+    host.Platform = MSGIRQ_PLATFORM_VMM;
+    CHECK(MsgIrqInitialize(&host) == MSGIRQ_STATUS_OK);
+    CHECK(MsgIrqpG.Host.Platform == MSGIRQ_PLATFORM_VMM);
+    CHECK(MsgIrqUninitialize() == MSGIRQ_STATUS_OK);
+
     CHECK(MsgIrqInitialize(NULL) == MSGIRQ_STATUS_OK);
     CHECK(MsgIrqpG.Initialized && MsgIrqpG.IsaDriver == NULL && !MsgIrqpG.HaveHost);
+    CHECK(MsgIrqpG.Host.Platform == MSGIRQ_PLATFORM_UNKNOWN);
     CHECK(MsgIrqUninitialize() == MSGIRQ_STATUS_OK);
+
+    host.Size = FIELD_OFFSET(MSGIRQ_HOST, Platform);
+    CHECK(MsgIrqInitialize(&host) == MSGIRQ_STATUS_OK);
+    CHECK(MsgIrqpG.HaveHost && MsgIrqpG.Host.Platform == MSGIRQ_PLATFORM_UNKNOWN);
+    CHECK(MsgIrqUninitialize() == MSGIRQ_STATUS_OK);
+
+    host.Size += sizeof(host.Platform) - 1;
+    CHECK(MsgIrqInitialize(&host) == MSGIRQ_STATUS_OK);
+    CHECK(MsgIrqpG.Host.Platform == MSGIRQ_PLATFORM_UNKNOWN);
+    CHECK(MsgIrqUninitialize() == MSGIRQ_STATUS_OK);
+
+    host.Size = FIELD_OFFSET(MSGIRQ_HOST, Platform) - 1;
+    CHECK(MsgIrqInitialize(&host) == MSGIRQ_STATUS_INVALID_PARAMETER);
+    CHECK(!MsgIrqpG.Initialized);
+}
+
+static void CheckUnknownHostPlatform(const MSGIRQ_HOST *Host)
+{
+    ULONG wdm;
+
+    CHECK(MsgIrqInitialize(Host) == MSGIRQ_STATUS_OK);
+    CHECK(MsgIrqpG.HaveHost && MsgIrqpG.Host.Platform == MSGIRQ_PLATFORM_UNKNOWN);
+    for (wdm = 0; wdm < 2; wdm++) {
+        Wdm110Available = (BOOLEAN)wdm;
+        Wdm110Calls = 0;
+        CHECK(MsgIrqpWdm110(MsgIrqpG.Host.Platform, 0x0008) == Wdm110Available);
+        CHECK(Wdm110Calls == 1);
+#if defined(MSI4NT_X86)
+        Wdm110Calls = 0;
+        CHECK(!MsgIrqpWdm110(MsgIrqpG.Host.Platform, 0x0028));
+        CHECK(Wdm110Calls == 0);
+#endif
+    }
+    CHECK(MsgIrqUninitialize() == MSGIRQ_STATUS_OK);
+}
+
+static void TestHostPlatform(void)
+{
+    static const ULONG garbage[] = {
+        1UL, 2UL, 0xCCCCCCCCUL, 0xFFFFFFFFUL,
+        MSGIRQ_PLATFORM_NT ^ 1UL, MSGIRQ_PLATFORM_VMM ^ 1UL
+    };
+    MSGIRQ_HOST host;
+    ULONG i;
+    ULONG before = checks;
+
+    /* Model a recompiled caller that fills only the original fields. */
+    memset(&host, 0xCC, sizeof(host));
+    host.Size = sizeof(host);
+    host.HostContext = NULL;
+    host.Resolve = NULL;
+    host.Allocate = NULL;
+    host.Free = NULL;
+    CheckUnknownHostPlatform(&host);
+
+    for (i = 0; i < sizeof(garbage) / sizeof(garbage[0]); i++) {
+        host.Platform = garbage[i];
+        CheckUnknownHostPlatform(&host);
+    }
+
+    /* The original Size ignores even a valid platform magic beyond it. */
+    host.Size = FIELD_OFFSET(MSGIRQ_HOST, Platform);
+    host.Platform = MSGIRQ_PLATFORM_NT;
+    CheckUnknownHostPlatform(&host);
+
+    /* Reinitialize after uninitialize leaves a valid platform stored. */
+    host.Size = sizeof(host);
+    CHECK(MsgIrqInitialize(&host) == MSGIRQ_STATUS_OK);
+    CHECK(MsgIrqpG.Host.Platform == MSGIRQ_PLATFORM_NT);
+    CHECK(MsgIrqUninitialize() == MSGIRQ_STATUS_OK);
+
+    host.Platform = 0xCCCCCCCCUL;
+    CHECK(MsgIrqInitialize(&host) == MSGIRQ_STATUS_OK);
+    CHECK(MsgIrqpG.HaveHost && MsgIrqpG.Host.Platform == MSGIRQ_PLATFORM_UNKNOWN);
+    CHECK(MsgIrqUninitialize() == MSGIRQ_STATUS_OK);
+
+    host.Platform = MSGIRQ_PLATFORM_NT;
+    CHECK(MsgIrqInitialize(&host) == MSGIRQ_STATUS_OK);
+    CHECK(MsgIrqpG.Host.Platform == MSGIRQ_PLATFORM_NT);
+    CHECK(MsgIrqUninitialize() == MSGIRQ_STATUS_OK);
+
+    host.Size = FIELD_OFFSET(MSGIRQ_HOST, Platform);
+    CHECK(MsgIrqInitialize(&host) == MSGIRQ_STATUS_OK);
+    CHECK(MsgIrqpG.HaveHost && MsgIrqpG.Host.Platform == MSGIRQ_PLATFORM_UNKNOWN);
+    CHECK(MsgIrqUninitialize() == MSGIRQ_STATUS_OK);
+    printf("host platform compatibility tests: %lu checks\n", (ULONG)checks - before);
 }
 
 /* One reporter reservation and one function. The fake owns the storage
@@ -5211,6 +5314,7 @@ int main(void)
     TestRoute();
     TestConnectRoutes();
     TestInitializeOwner();
+    TestHostPlatform();
     TestIsaOwnerName();
     TestIsaLifecycle();
     TestUninit();

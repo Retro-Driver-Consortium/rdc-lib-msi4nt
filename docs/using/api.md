@@ -52,12 +52,26 @@ structure size, magic, version and non-NULL lookup pointer
 before the library uses it. A mismatched protocol or an absent lookup
 is refused, never treated as a callable address.
 
-The NT test runs before lookup: `MsgIrqpNtVerdict` accepts NT only
-when WDM 1.10 or later is available and
-`\\Registry\\Machine\\System\\CurrentControlSet\\Control\\ProductOptions`
-opens. Thus 98 with winwdm's WDM 1.20 supplement remains class 0,
-whatever a client's resolver answers. Stock Windows 98, 98 SE and Me
-return class 0 at the version test. On NT without a lookup the image
+Zero-initialize `MSGIRQ_HOST` and set `Size` to `sizeof(MSGIRQ_HOST)`.
+If your WDM driver already knows the platform, set the optional
+trailing `ULONG Platform` to `MSGIRQ_PLATFORM_NT` (0x544E346D, "m4NT"
+in little-endian byte order) or `MSGIRQ_PLATFORM_VMM` (0x4D56346D,
+"m4VM"). Leave it at `MSGIRQ_PLATFORM_UNKNOWN` (0) if unsure. The
+library accepts the original table size and reads `Platform` only when
+`Size` covers all four bytes. Every value other than the two exact
+magic values follows the same detection path as the original table.
+The magic values reduce the chance that leftover stack bytes from
+recompiled callers are mistaken for a platform answer.
+
+With an explicit NT answer the library checks WDM 1.10 and skips
+`ProductOptions`. With an unknown answer, x86 requires the NT kernel
+code selector before asking the WDM level and confirms NT with
+`ProductOptions` after WDM 1.10 passes. The default amd64 image assumes
+NT when the answer is unknown. The classic image has its own NT detection.
+
+The VMM path returns class 0 before asking a WDM level, even with the
+WDM 1.20 supplement. WDM 1.10 still gates MSI on NT. With that level
+available on NT but without a lookup, the image
 loads in `MSGIRQ_MODE_NONE`, MSI is unsupported, and state and history
 record `InitReason` 8 (`MSGIRQP_HAL_NO_LOOKUP`), "no routine lookup".
 The client can use its line interrupt.
@@ -106,9 +120,10 @@ All these names are still accepted:
 | `MSI4NT_LEGACY_NT` | alias of `MSI4NT_CLASSIC_NT` |
 | `MSI4NT_NT35`, `MSI4NT_NT31`, `MSI4NT_PIC_MODE` | ignored where formerly accepted; the classic image and its run-time choices replace them |
 
-The compatibility hosted path also tests NT through the driver's
-`Resolve`: it asks for `ZwOpenKey` and `ZwClose` by name to test
-ProductOptions. A WDM version answer alone cannot admit 9x.
+Without a host platform answer, the compatibility hosted path
+asks the driver's `Resolve` for `ZwOpenKey` and `ZwClose` to confirm
+`ProductOptions` after WDM 1.10 passes. On x86 the selector is checked
+first.
 
 **The PIC-mode path** (in the classic build by default unless
 `MSI4NT_NO_PIC_MODE`; in an x86 WDM build on class 4 with one
@@ -336,7 +351,9 @@ per-device configuration routines, are defined in
 alignment, set with `#pragma pack(push, 4)` around their declarations and
 restored after, whatever the client's own packing, and the layout is the same on every x86 build. On amd64 they use the
 compiler's natural alignment (8-byte pointers and `KAFFINITY`). The header checks each offset and size at
-compile time for the architecture it is built for.
+compile time for the architecture it is built for. In `MSGIRQ_HOST`,
+`Platform` starts at the original table size (20 bytes on x86 and 40 on
+amd64). The full table is 24 bytes on x86 and 48 on amd64.
 
 ## Functions
 
@@ -393,7 +410,7 @@ a driver can test with `#if` or print:
 |---|---|
 | `MSI4NT_VERSION_MAJOR`, `MSI4NT_VERSION_MINOR`, `MSI4NT_VERSION_PATCH` | the three numbers of the version |
 | `MSI4NT_VERSION` | the integer the signature embeds: the major number (defined as `MSI4NT_VERSION_MAJOR`) |
-| `MSI4NT_VERSION_STRING` | `"major.minor.patch"`, for example `"1.0.0"` |
+| `MSI4NT_VERSION_STRING` | `"major.minor.patch"`, for example `"1.1.0"` |
 | `MSI4NT_VERSION_NUM` | `major * 10000 + minor * 100 + patch`, for `#if` comparisons |
 | `MSI4NT_DATE` | the day the header was last edited, `"yyyy-mm-dd"` (ISO 8601) |
 

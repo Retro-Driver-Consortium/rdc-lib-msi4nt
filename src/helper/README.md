@@ -46,11 +46,11 @@ The service is a kernel driver, system start (1), normal error control (1),
 so it is available before PnP drivers start after reboot. The fragment's
 comment also gives a standalone install command.
 
-A driver with its own helper can instead pass a `MSGIRQ_HOST` to
-`MsgIrqInitialize`: set `Size`, `HostContext` and `Resolve`. The callback
-has the `MSGIRQ_RESOLVE_ROUTINE` signature and returns a system routine
-address for a Unicode name, or NULL. On the default build, zero the table
-first; `Allocate` and `Free` may remain NULL. Obtain the lookup address
+A driver with its own helper can zero-initialize a `MSGIRQ_HOST` table,
+set `Size`, `HostContext` and `Resolve`, and pass it to `MsgIrqInitialize`.
+The callback has the `MSGIRQ_RESOLVE_ROUTINE` signature and returns a
+system routine address for a Unicode name, or NULL. In the default build,
+`Allocate` and `Free` may remain NULL. Obtain the lookup address
 from the driver's own helper before initializing the library, and keep
 that callback usable for the library's lifetime.
 

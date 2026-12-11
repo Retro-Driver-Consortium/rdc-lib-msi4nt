@@ -1,6 +1,7 @@
 # Released versions
 
-The first release is [1.0.0](1.0.0/), with its changes recorded in
+The current release is [1.1.0](1.1.0/), after the first release,
+[1.0.0](1.0.0/); the changes of each are recorded in
 [history.md](history.md). The [roadmap](../docs/contributing/roadmap.md)
 records the test coverage and the decision to drop Phase 9.
 
@@ -33,11 +34,11 @@ A version directory holds:
 the current version. Git preserves the bytes in each package so its
 checksums also apply to checkouts and archives.
 
-From a checkout of `v1.0.0`, run `python test/release/verify-release.py`
+From a checkout of `v1.1.0`, run `python test/release/verify-release.py`
 to check the package inventory, checksums, tagged file bytes, header
-identity and generated readme. Pass the path to `msi4nt-1.0.0.zip` as an
+identity and generated readme. Pass the path to `msi4nt-1.1.0.zip` as an
 argument to check the ZIP entries, timestamps, file bytes and full archive
-checksum recorded in [`msi4nt-1.0.0.zip.sha256`](msi4nt-1.0.0.zip.sha256).
+checksum recorded in [`msi4nt-1.1.0.zip.sha256`](msi4nt-1.1.0.zip.sha256).
 Use `--rebuild` to verify a ZIP built in memory from the tagged package
 tree using the tagger's timezone offset. The verifier checks the
 checksum record against the tagged blob. The host test runner uses

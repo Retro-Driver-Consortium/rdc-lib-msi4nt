@@ -118,24 +118,29 @@ the returned length, size, magic, version and non-NULL pointer before
 it is used;
 a wrong version or an unusable reply supplies no lookup.
 
-Before asking for a lookup, the default image tests NT through
-MsgIrqpNtVerdict(Wdm110, ProductOptions). NT requires BOTH WDM 1.10 or
-later and a successful open of
-\Registry\Machine\System\CurrentControlSet\Control\ProductOptions.
-The SYSTEM hive is present at boot on NT 3.1 and later. A SOFTWARE
-hive version key would not serve early drivers.
+The WDM image first checks the platform. Zero-initialize the host
+table before filling it in. The optional trailing `MSGIRQ_HOST.Platform`
+field accepts exactly `MSGIRQ_PLATFORM_NT` (0x544E346D) and
+`MSGIRQ_PLATFORM_VMM` (0x4D56346D). A table that ends before the field,
+`MSGIRQ_PLATFORM_UNKNOWN` (0) and every unrecognized value all supply
+no answer. With no answer the x86 image reads CS and requires NT's
+kernel selector, 0008h. The amd64 image defaults to NT.
 
-Stock 98 and 98 SE provide WDM 1.00 and Me provides WDM 1.05. All
-three fail `IoIsWdmVersionAvailable(1, 0x10)` and use the client's
-INTx path. Windows 2000, XP and Server 2003 provide WDM 1.10, 1.20
-and 1.30 respectively. The WDM minor argument is hexadecimal.
+A VMM answer or a rejected x86 selector gives class 0 before the library
+asks the WDM level, probes the registry or looks up a routine. This
+also covers Windows 98 with the WDM 1.20 supplement. On NT, WDM 1.10
+still gates MSI and the 6.0 test still selects the native path on a
+qualified system. The WDM minor argument is hexadecimal.
 [Microsoft's WDM version table](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/nf-wdm-ioiswdmversionavailable)
 
-98 with winwdm's WDM 1.20 opt-in is still 9x: ProductOptions does not
-open, the verdict is class 0, and even a driver's resolver answering NT
-names cannot change it. The deprecated hosted path keeps record 03's
-imports and asks the driver's Resolve for ZwOpenKey and ZwClose to
-perform the same test.
+With no host answer, after the x86 selector and WDM 1.10 checks the
+default and deprecated hosted images confirm NT by opening
+`\Registry\Machine\System\CurrentControlSet\Control\ProductOptions`.
+The SYSTEM hive is present at boot on NT 3.1 and later. The deprecated
+hosted path keeps record 03's imports and asks its resolver for
+`ZwOpenKey` and `ZwClose` for this confirmation. The amd64
+compatibility image also confirms the key when the host has no platform
+answer. An explicit NT fact bypasses the key probe.
 
 ## 5. Without a lookup
 
@@ -191,9 +196,10 @@ The classic image and MSI4HLPR.SYS are x86 only.
 
 ## 9. Tests
 
-Host tests cover MsgIrqpNtVerdict, including WDM 1.20 with no
-ProductOptions key, and MsgIrqpHelperReplyOk, including valid replies
-and malformed lengths, fields or versions. Configuration builds hold
+Host tests count WDM queries for explicit NT and VMM answers and
+for x86 selector fallback, with WDM 1.10 both available and unavailable.
+They also check old and partial host tables, and helper replies with
+valid and malformed lengths, fields or versions. Configuration builds hold
 the image imports to test/build/imports-default.txt. The
 test/build/check-98.py check compares them with the 98 FE, 98 SE and
 ME export table. Classic imports and their export checks remain as

@@ -52,8 +52,10 @@ endpoint can load the helper as a hosted image.
 The WDM image needs winwdm on NT 3.1 to 4.0 because those systems
 have no Plug and Play manager. The amd64 default needs no helper.
 
-The NT verdict requires both WDM 1.10 and an open of ProductOptions
-before routine lookup. Class 4 still requires the standard names,
+The WDM image checks the platform before asking for WDM 1.10.
+Without a host platform answer on x86, the image checks the kernel
+code selector and confirms NT with `ProductOptions` before MSI routine
+lookup. Class 4 still requires the standard names,
 version, arrival and HAL checks of record 14. The PIC path needs class
 4, one processor and the local APIC/HAL checks; it never enables the
 local APIC in WDM. Call `MsgIrqInitializeForDriver(Host, DriverObject)` in
@@ -206,17 +208,27 @@ and `/irq:N[,N...]` for an explicit list.
 
 ## A driver's own lookup and services
 
-Set `MSGIRQ_HOST.Resolve` and pass the host table and driver object to
+Zero-initialize `MSGIRQ_HOST`, set `Size` to `sizeof(MSGIRQ_HOST)`, set
+`Resolve`, and pass the host table and driver object to
 `MsgIrqInitializeForDriver` if your driver already gets NT routines
 through its own helper, as rdc-usb-windows's rdcuxhci.sys does. This
 avoids shipping MSI4HLPR.SYS. Allocation and
 configuration callbacks remain available; the [API](api.md#routine-lookup-and-the-helper)
 defines the contract.
 
+A WDM driver that already knows whether it is running on NT or VMM
+can pass that answer in `MSGIRQ_HOST.Platform`, with or without its own
+lookup where the build allows it. Use `MSGIRQ_PLATFORM_NT` or
+`MSGIRQ_PLATFORM_VMM` for a known platform. The zero-initialized value
+(`MSGIRQ_PLATFORM_UNKNOWN`) lets the library detect the platform.
+A VMM answer uses the driver's INTx path without a WDM version probe.
+An NT answer still requires WDM 1.10.
+
 The deprecated HOSTED and LOADS_ON_9X names keep the earlier hosted
 import set with the driver's services. They are compatibility names,
-not required for loading on 98/ME. That path asks Resolve for ZwOpenKey
-and ZwClose to test ProductOptions as well as the WDM version.
+not required for loading on 98/ME. With no host platform answer, that
+path asks Resolve for ZwOpenKey and ZwClose to confirm ProductOptions
+after the platform and WDM 1.10 checks.
 [Record 16](../contributing/design/16-default-image-and-helper.md)
 owns the NT test and missing-lookup behaviour.
 

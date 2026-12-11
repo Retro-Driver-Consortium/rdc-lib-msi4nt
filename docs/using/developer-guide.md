@@ -73,6 +73,11 @@ recipients and tell them how to obtain it (MPL-2.0 section 3.2(a)), for
 example by a line in the driver's readme pointing to the msi4nt source;
 changes you keep private need not be shared. Each driver carries its own
 copy; ship the x86 lookup helper on NT unless you supply Resolve.
+A WDM driver that already knows its platform can zero-initialize a
+`MSGIRQ_HOST` table and supply the answer in `Platform` so msi4nt can decide
+whether to ask the WDM level. The example below leaves detection to the
+library.
+[Host table setup](integration.md#a-drivers-own-lookup-and-services)
 
 In exactly one `.c` file:
 

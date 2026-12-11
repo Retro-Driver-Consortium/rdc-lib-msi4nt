@@ -5,7 +5,7 @@ The repository layout. What exists so far: `docs/`, `src/include/`,
 `src/samples/common/`, `src/samples/msginfo/`, `src/samples/msgping/`,
 `src/samples/msgsoak/`, `src/samples/platform/wdm/`, `docs/RESULTS.md`,
 `test/host/`, `test/build/`, `test/guide/`, `test/release/`, `releases/`
-(including the 1.0.0 package), `AGENTS.md`, `CLAUDE.md`, `README.md`,
+(including the 1.0.0 and 1.1.0 packages), `AGENTS.md`, `CLAUDE.md`, `README.md`,
 `LICENSE`, `LICENSE-docs.md` and `.gitignore`. The rest
 is the planned layout, created as each roadmap phase starts. Build output
 goes to `out/`, which is not tracked.
@@ -44,7 +44,7 @@ msi4nt/
     samples/platform/kmdf/      # the msgsmpl.sys glue for KMDF (not written)
     samples/install/        # sample driver INF (2000/XP/Vista+) and legacy NT setup
   releases/                 # one write-once directory per released version (releases/README.md)
-  test/host/                # host tests of the header's pure core (test_core.c) and of the samples' msgrule.h (test_samples.c); run.cmd runs both after check-header.ps1, which holds the header's version and date lines (MSI4NT_VERSION_*, MSI4NT_DATE) equal to its comment and not older than its last commit. run.cmd also runs the release checks when Python 3.7 or later, Git with git archive --mtime support, a .git checkout and the local v1.0.0 tag are available
+  test/host/                # host tests of the header's pure core (test_core.c) and of the samples' msgrule.h (test_samples.c); run.cmd runs both after check-header.ps1, which holds the header's version and date lines (MSI4NT_VERSION_*, MSI4NT_DATE) equal to its comment and not older than its last commit. run.cmd also runs the release checks when Python 3.7 or later, Git with git archive --mtime support, a .git checkout and the local v1.1.0 tag are available
   test/build/               # the library compiled in every supported configuration, each image's imports checked against its list and searched for a name it must not hold (run.cmd, noname.c); with run.cmd nt4, the NT 4.0 load probe's images (the control, the legacy build from the NT 4.0 DDK and from the Windows 2000 DDK, and the two name probes, the control with one reference to KeSetSystemAffinityThread or KeQueryActiveProcessors), the binding probe's, the program that starts them in a guest (and reads the binding probe's device) and the one that prints the guest's System log, each image's imports checked exactly against its manifest (probe.c, bind.c, m4nload.c, m4nevt.c; design record 01, section 7)
   test/guide/               # checks that the guides' quoted code is the samples' (run by src/samples/guide/build.cmd)
   test/release/             # verifies the tagged package and ZIP checksum, and tests ZIP rejection and timezone-independent rebuilds (run by test/host/run.cmd)

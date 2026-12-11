@@ -165,7 +165,7 @@ its single EOI read on each APIC-mode HAL of 2000 and XP and on XP x64;
 what is still missing of Q16 is in its row of the
 [roadmap](docs/contributing/roadmap.md), and the answers are in
 [design record 01](docs/contributing/design/01-fake-irq.md), section 2.
-The [1.0.0 release package](releases/1.0.0/) is prepared for publication.
+The [1.1.0 release package](releases/1.1.0/) is prepared for publication.
 
 **The range is Windows 2000 and XP (x86) and XP x64** (owner, 2026-11-16,
 replacing the decision of 2026-11-08 that every NT from 3.1 to XP is in
@@ -228,7 +228,7 @@ and the KMDF sample follow the release.
   amd64` (WDK 7.1) with an `NTamd64` models section in its INF (owner,
   2026-11-23: "Add amd64 build (Recommended)", to the question whether to add an
   amd64 demo build to the repo, since the demo built only for x86).
-  The monitor's window title carries the version ("MSI4NT Monitor 1.0.0",
+  The monitor's window title carries the version ("MSI4NT Monitor 1.1.0",
   from `MSI4NT_VERSION_STRING`, which `build.cmd` reads from `msi4nt.h`), and
   the three Monitor screenshots were taken again, XP x64 from this tree's
   amd64 build (owner, 2026-11-23: "Yes: title + retake (Recommended)", to the
@@ -356,12 +356,17 @@ The ones most easily broken:
   is only an advanced override for a classic driver built with a later kit.
 - The default x86 image imports only names 98 FE, 98 SE and ME export
   (test/build/imports-default.txt, check-98.py). It obtains NT's lookup
-  from MSI4HLPR.SYS or MSGIRQ_HOST.Resolve; WDM 1.10 AND ProductOptions
-  must pass before lookup. No lookup on NT means InitReason 8,
-  MSGIRQP_HAL_NO_LOOKUP, never a failed image load (record 16).
+  from MSI4HLPR.SYS or MSGIRQ_HOST.Resolve. The WDM image checks the
+  platform before asking the WDM level. A client can supply the answer
+  in MSGIRQ_HOST.Platform. Zero-initialize the table. Only the exact NT
+  and VMM magic values supply an answer. On x86 with no host answer,
+  the NT selector and WDM 1.10 checks precede ProductOptions. No lookup
+  on qualifying NT means InitReason 8, MSGIRQP_HAL_NO_LOOKUP, and the
+  image still loads (record 16).
 - Deprecated HOSTED and LOADS_ON_9X names retain record 03's hosted
   imports and the driver's Resolve, including ZwOpenKey/ZwClose for
-  the NT test. They are compatibility names, not normal build choices.
+  the NT confirmation when the host has no platform answer. They are
+  compatibility names, not normal build choices.
 - The ISR takes `(Interrupt, Context, MessageID)`: exactly Vista's
   `PKMESSAGE_SERVICE_ROUTINE` shape. Attach mode has none: the port
   driver's callback is the ISR.
@@ -448,7 +453,9 @@ including section 4 on AI-assisted code.
   header stayed at 1.0.0, its date still updated with each change, and this
   rule applies from that release on (owner, 2026-11-23: "msi4nt header file should contain version code,
   date last edited as well."). Version 1.0.0 is the first release
-  and the current and only version (`README.md`, "Status").
+  (`README.md`, "Status"). Version 1.1.0, the second release, adds
+  the optional `MSGIRQ_HOST.Platform` field, which uses magic
+  values ([API](docs/using/api.md#routine-lookup-and-the-helper)).
   `test/host/check-header.ps1`, run first by
   `test/host/run.cmd`, fails when the comment lines differ from the macros
   or the date is older than the last commit that touched the header.

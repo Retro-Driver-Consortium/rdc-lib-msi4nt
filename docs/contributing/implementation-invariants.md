@@ -287,10 +287,12 @@ explains it; if a change needs to break one, change that document first.
   KeQueryActiveProcessors and the two HAL ByOffset routines are never
   statically imported by this image. The amd64 image imports
   MmGetSystemRoutineAddress directly and needs no helper.
-- **The NT verdict precedes lookup.** WDM 1.10 or later AND an open of
-  ProductOptions are required. A WDM 1.20 supplement on 98/ME does not
-  admit it, regardless of a client's resolver. On NT without lookup
-  the image loads, MSI is unsupported, and state/history report
+- **The platform verdict precedes the WDM version probe.** VMM uses
+  the client's line even when a supplement reports WDM 1.20. Only the
+  two platform magic values supply a host answer. On x86 with no host
+  answer, the NT selector and WDM 1.10 checks precede
+  `ProductOptions`. On qualifying NT without lookup the image loads,
+  MSI is unsupported, and state/history report
   InitReason 8, MSGIRQP_HAL_NO_LOOKUP ([16](design/16-default-image-and-helper.md)).
 - **Classic imports serve all four NT systems.** The 26 names of
   imports-classic.txt are exported by NT 3.1, 3.5, 3.51 and 4.0.

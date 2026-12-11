@@ -1,7 +1,7 @@
 # msi4nt
 
 *Message-signaled interrupts (MSI and MSI-X) for Windows 2000 and XP
-drivers, and for NT 4.0 and NT 3.x under WDMHOST or through the classic build, with an API
+drivers, and for NT 4.0 and NT 3.x under [rdc-winwdm](https://github.com/Retro-Driver-Consortium/rdc-winwdm) or through the classic build, with an API
 shaped like Vista's `IoConnectInterruptEx`.*
 
 Source and documentation are in [rdc-lib-msi4nt](https://github.com/Retro-Driver-Consortium/rdc-lib-msi4nt).
@@ -11,7 +11,7 @@ NT drivers, from Windows NT 3.1 to XP.**
 
 - It is a single C header that a device driver compiles into itself.
 - It lets that driver's own device use MSI or MSI-X on Windows NT 3.1,
-  3.5, 3.51 and 4.0 (under WDMHOST or through the classic build), 2000, XP (x86 and x64) and
+  3.5, 3.51 and 4.0 (under rdc-winwdm or through the classic build), 2000, XP (x86 and x64) and
   Server 2003 x64.
 - Windows before Vista has no MSI support; without msi4nt such a device
   falls back to its legacy INTx line, if it has one.
@@ -19,7 +19,7 @@ NT drivers, from Windows NT 3.1 to XP.**
 The default x86 WDM image loads on 98, 98 SE and ME, where the driver
 uses its line interrupt, and on NT, where routine lookup comes from
 MSI4HLPR.SYS or the driver's own lookup. The classic image serves NT 3.1
-to 4.0 without winwdm. The
+to 4.0 without rdc-winwdm. The
 [route results](docs/RESULTS.md#automatic-isa-claim-and-msgping-route-overrides)
 list the tested guests and HALs. The remaining helper and compatibility
 checks are in [design record 16](docs/contributing/design/16-default-image-and-helper.md).
@@ -119,13 +119,13 @@ must be kept for safety remains reserved for the boot. See
 
 | Windows | What happens |
 |---|---|
-| 98, 98 SE and ME, with or without winwdm | loads, no MSI (the line interrupt) |
+| 98, 98 SE and ME, with or without rdc-winwdm | loads, no MSI (the line interrupt) |
 | 2000, XP and later | MSI, with the helper or your own lookup |
-| Windows 95 with winwdm | the same WDM image under WINWDM.386: loads, no MSI (the line interrupt) |
-| NT 3.1 to 4.0 under winwdm | the same WDM image under WDMHOST.SYS with the helper endpoint (below) |
-| NT 3.1, 3.5, 3.51 and 4.0 without winwdm | build your classic NT driver with that system's kit and msi4nt.h makes the classic image by itself, with no helper |
+| Windows 95 with rdc-winwdm | the same WDM image under rdc-winwdm: loads, no MSI (the line interrupt) |
+| NT 3.1 to 4.0 under rdc-winwdm | the same WDM image under rdc-winwdm with the helper endpoint (below) |
+| NT 3.1, 3.5, 3.51 and 4.0 without rdc-winwdm | build your classic NT driver with that system's kit and msi4nt.h makes the classic image by itself, with no helper |
 
-The WDM image cannot run on NT 3.1 to 4.0 without winwdm: those systems have no Plug and Play manager.
+The WDM image cannot run on NT 3.1 to 4.0 without rdc-winwdm: those systems have no Plug and Play manager.
 
 MSI still needs a supported HAL and local APIC. The PIC-mode HALs of
 2000 and XP are refused; NT 3.1 to 4.0 can use the Standard PC path
@@ -140,7 +140,7 @@ MSI4HLPR.SYS is a small x86 kernel driver that supplies NT's
 export no `MmGetSystemRoutineAddress`, so an image that also loads
 there cannot import it. The library asks the helper only after its NT
 test passes; 98 and ME keep using the line interrupt, including with
-winwdm's WDM 1.20 supplement.
+rdc-winwdm's WDM 1.20 supplement.
 
 The source and INF fragment are in `src/helper`. Build it from the
 repository root with `src\helper\build.cmd`. It runs natively on
@@ -187,7 +187,13 @@ You can supply `MSGIRQ_HOST.Resolve` instead, as rdc-usb-windows's
 MSI4HLPR.SYS. The [API](docs/using/api.md#routine-lookup-and-the-helper)
 defines the contract.
 
-The WDMHOST.SYS build tested on NT 3.1 supplied the helper's protocol
+A host may also state the platform in `MSGIRQ_HOST.Platform`, an optional
+trailing field: `MSGIRQ_PLATFORM_NT` or `MSGIRQ_PLATFORM_VMM`, each an exact
+magic value. With an NT answer the library asks the WDM version only on NT.
+Any other value, a stray one included, counts as unknown and takes the
+original detection path.
+
+The rdc-winwdm build tested on NT 3.1 supplied the helper's protocol
 itself. A host that lacks the endpoint can load MSI4HLPR.SYS as a
 hosted image. The protocol and guest coverage are in
 [design record 16](docs/contributing/design/16-default-image-and-helper.md).
@@ -209,7 +215,7 @@ From the repository's root:
 | `src\samples\guide\build.cmd` | The developer guide's example driver, x86 and amd64 |
 | `src\samples\msginfo\build.cmd`, `msgping\build.cmd`, `msgsoak\build.cmd` | The sample programs and their driver into `out\samples\<arch>\` |
 | `src\samples\platform\nt-legacy\build.cmd` | The classic driver, one image for NT 3.1 to 4.0, into `out\samples\classic\` |
-| `test\host\run.cmd` | Runs the library's host tests. [Release checks](releases/README.md) require Python 3.7 or later, Git with `git archive --mtime` support, a `.git` checkout and the local `v1.0.0` tag |
+| `test\host\run.cmd` | Runs the library's host tests. [Release checks](releases/README.md) require Python 3.7 or later, Git with `git archive --mtime` support, a `.git` checkout and the local `v1.1.0` tag |
 | `test\build\run.cmd` | Compiles the library in every supported configuration and checks each image's imports |
 
 ## What has been tested
@@ -231,9 +237,9 @@ From the repository's root:
 - **NT 4.0 SP1 and NT 3.x:** NT 4.0 SP1 on `halapic.dll` and
   `halmps.dll` (one and two processors) and on its Standard PC HAL; NT
   3.1, 3.5 and 3.51 on their Standard PC HAL. All pass `msgping /own` and
-  the soak with the classic sample. The WDM sample under WDMHOST also
+  the soak with the classic sample. The WDM sample under rdc-winwdm also
   passed plain `msgping` over ISA on NT 3.1, 3.51 and 4.0 SP1.
-  `msgping /own` passed on NT 3.1 and 4.0 SP1 under WDMHOST.
+  `msgping /own` passed on NT 3.1 and 4.0 SP1 under rdc-winwdm.
   [Sample regression on NT](docs/RESULTS.md#9x-compatible-sample-regression-on-nt)
 - **Real hardware:** one laptop with XP (x86) whose built-in USB 3
   controller has no interrupt line: ten messages raised through the demo
@@ -259,7 +265,7 @@ Each result is in [`docs/RESULTS.md`](docs/RESULTS.md).
   on classic NT 4.0 SP1 `halapic.dll`. The classic NT 3.5 ISA route remains unread.
 - The default x86 WDM image refuses MSI on Windows 98 and ME. The
   stock 98 SE and ME runs exercised the driver's INTx fallback. Guest
-  checks with winwdm's WDM 1.20 opt-in remain open.
+  checks with rdc-winwdm's WDM 1.20 opt-in remain open.
   [Guest coverage](docs/contributing/design/16-default-image-and-helper.md#10-guest-readings)
 - Before Vista, a PIC-mode HAL on 2000 and XP and a local APIC in x2APIC
   mode are refused (`HAL_UNSUPPORTED`). Your driver then uses INTx, which
@@ -343,7 +349,7 @@ Open an issue in this repository and include:
 
 ## Status
 
-Version 1.0.0 (2026-11-29).
+Version 1.1.0 (2026-12-11).
 
 ## Credits
 
