@@ -677,6 +677,7 @@ static NTSTATUS GdStart(GD_EXT *x, PIRP Irp)
 {
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
     PCM_RESOURCE_LIST res = sp->Parameters.StartDevice.AllocatedResourcesTranslated;
+    PCM_PARTIAL_RESOURCE_LIST list;
     ULONG i, len, addr;
     ULONG st;
 
@@ -701,8 +702,9 @@ static NTSTATUS GdStart(GD_EXT *x, PIRP Irp)
 
     /* the device's own line, from the translated resources */
     RtlZeroMemory(&x->Line, sizeof(x->Line));
-    for (i = 0; res != NULL && i < res->List[0].PartialResourceList.Count; i++) {
-        PCM_PARTIAL_RESOURCE_DESCRIPTOR d = &res->List[0].PartialResourceList.PartialDescriptors[i];
+    list = res != NULL ? &res->List[0].PartialResourceList : NULL;      /* a pointer: GCC needs it */
+    for (i = 0; list != NULL && i < list->Count; i++) {
+        PCM_PARTIAL_RESOURCE_DESCRIPTOR d = &list->PartialDescriptors[i];
         if (d->Type == CmResourceTypeInterrupt) {
             x->Line.Vector = d->u.Interrupt.Vector;
             x->Line.Irql = (KIRQL)d->u.Interrupt.Level;

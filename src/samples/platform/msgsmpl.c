@@ -110,6 +110,7 @@ static BOOLEAN SmOldHal;
    compiler's, undecorated (__cdecl, since the build's default is
    __stdcall). The division works on 32-bit halves only, so that it calls
    no helper itself. */
+#if defined(_MSC_VER)
 static LONG SmXchg(volatile LONG *Target, LONG Value)
 {
     LONG old;
@@ -122,6 +123,9 @@ static LONG SmXchg(volatile LONG *Target, LONG Value)
     }
     return old;
 }
+#else
+#define SmXchg MsgIrqpXchg
+#endif
 #undef InterlockedExchange
 #define InterlockedExchange(t, v) SmXchg((volatile LONG *)(t), (v))
 
@@ -129,6 +133,9 @@ static LONG SmXchg(volatile LONG *Target, LONG Value)
 #undef IoCompleteRequest
 __declspec(dllimport) VOID __stdcall IoCompleteRequest(PIRP Irp, CCHAR PriorityBoost);
 
+/* Open Watcom and GCC have their own names for these routines and bring
+   them in their static libraries (clib3s.lib, libgcc.a). */
+#if defined(_MSC_VER)
 static VOID SmDivide(ULARGE_INTEGER N, ULARGE_INTEGER D, ULARGE_INTEGER *Q, ULARGE_INTEGER *R)
 {
     ULONG qlo = 0, qhi = 0, rlo = 0, rhi = 0, top, in;
@@ -209,8 +216,33 @@ __declspec(naked) void __cdecl _allmul(void)
     }
 }
 #endif
+#endif
 
-#if defined(_AMD64_)
+#if defined(__GNUC__) && !defined(_MSC_VER)
+static ULONGLONG SmTsc(VOID)
+{
+    ULONG lo, hi;
+
+    __asm__ __volatile__("rdtsc" : "=a" (lo), "=d" (hi));
+    return ((ULONGLONG)hi << 32) | lo;
+}
+#elif defined(__WATCOMC__)
+static ULONGLONG SmTsc(VOID)
+{
+    ULARGE_INTEGER t;
+    ULONG lo = 0, hi = 0;
+
+    __asm {
+        _emit 0x0F
+        _emit 0x31                      /* RDTSC */
+        mov lo, eax
+        mov hi, edx
+    }
+    t.LowPart = lo;
+    t.HighPart = hi;
+    return t.QuadPart;
+}
+#elif defined(_AMD64_)
 unsigned __int64 __rdtsc(void);
 #pragma intrinsic(__rdtsc)
 #define SmTsc() __rdtsc()
@@ -273,7 +305,7 @@ static VOID SmTrace(const char *What, ULONG A, ULONG B)
 
     SmTraceHex(&at, SmTsc(), 16);
     SmTraceHex(&at, KeQueryInterruptTime() / 10000, 8);
-    SmTraceHex(&at, SmOn9x ? 0 : KeGetCurrentProcessorNumber(), 1);
+    SmTraceHex(&at, SmOn9x ? 0 : MSGIRQP_KE_CPU(), 1);
     while (*What != 0 && at < line + 48)
         *at++ = *What++;
     *at++ = ' ';
@@ -538,6 +570,12 @@ static VOID SmThreadEnd(PVOID Object)
         /* Leave both stdcall frames on the stack. KeSetEvent returns into
            PsTerminateSystemThread so the waiter can unload the image as
            soon as the event is signalled. The current thread never returns. */
+#if MSGIRQP_ASM_GNU
+        __asm__ __volatile__("pushl $0\n\tpushl $0\n\tpushl $0\n\tpushl $0\n\t"
+                             "pushl %0\n\tpushl %1\n\tjmp *%2"
+                             : : "r" (Object), "r" (terminateThread), "r" (signalEvent) : "memory");
+        __builtin_unreachable();
+#else
         __asm {
             push 0                  /* PsTerminateSystemThread status */
             push 0                  /* PsTerminateSystemThread return slot */
@@ -548,6 +586,7 @@ static VOID SmThreadEnd(PVOID Object)
             mov eax, signalEvent
             jmp eax
         }
+#endif
     }
 #else
     UNREFERENCED_PARAMETER(Object);
@@ -587,7 +626,7 @@ static VOID SmJoin(PVOID Object)
    waits for; a worker waits for the answer only until a request waits
    behind its run. */
 
-static VOID SmArbMain(PVOID Context)
+static VOID NTAPI SmArbMain(PVOID Context)
 {
     KIRQL irql;
     BOOLEAN quit, call, release;
@@ -892,7 +931,7 @@ static BOOLEAN SmPause(SM_EXT *x, ULONG Ms)
    to a byte (design record 01, section 7.5, point 6). */
 static KAFFINITY SmActive(VOID)
 {
-    ULONG c = (ULONG)(UCHAR)*KeNumberProcessors;
+    ULONG c = (ULONG)MSGIRQP_PROCESSORS();
 
     if (c >= sizeof(KAFFINITY) * 8)
         return (KAFFINITY)~(KAFFINITY)0;
@@ -1061,7 +1100,7 @@ static NTSTATUS SmConfig(SM_EXT *x, BOOLEAN Read, ULONG Offset, PVOID Buffer, UL
     ULONG done;
 
     if (SmGet == NULL || SmSet == NULL) {
-        if ((UCHAR)*KeNumberProcessors != 1 || Offset > 256 || Length > 256 - Offset)
+        if (MSGIRQP_PROCESSORS() != 1 || Offset > 256 || Length > 256 - Offset)
             return STATUS_UNSUCCESSFUL;
         if (Read) {
             SmPortRead(x->Bus, x->Dev, x->Func, Offset, Buffer, Length);
@@ -1147,7 +1186,7 @@ static BOOLEAN SmTake(SM_EXT *x)
     } else if (token == x->Seen) {
         x->Duplicates++;
     } else {
-        if ((SmOn9x ? 0 : KeGetCurrentProcessorNumber()) != x->RunProcessor)
+        if ((SmOn9x ? 0 : MSGIRQP_KE_CPU()) != x->RunProcessor)
             x->Other++;                         /* its time is another processor's counter */
         x->SeenTsc = now;
         x->Seen = token;
@@ -1162,19 +1201,19 @@ static BOOLEAN __stdcall SmMessageIsr(PKINTERRUPT Interrupt, PVOID Context, ULON
     return SmTake((SM_EXT *)Context);
 }
 
-static BOOLEAN SmLineIsr(PKINTERRUPT Interrupt, PVOID Context)
+static BOOLEAN NTAPI SmLineIsr(PKINTERRUPT Interrupt, PVOID Context)
 {
     UNREFERENCED_PARAMETER(Interrupt);
     return SmTake((SM_EXT *)Context);
 }
 
-static BOOLEAN SmOpenGate(PVOID Context)
+static BOOLEAN NTAPI SmOpenGate(PVOID Context)
 {
     ((SM_EXT *)Context)->Open = TRUE;
     return TRUE;
 }
 
-static BOOLEAN SmShutGate(PVOID Context)
+static BOOLEAN NTAPI SmShutGate(PVOID Context)
 {
     ((SM_EXT *)Context)->Open = FALSE;
     return TRUE;
@@ -1297,7 +1336,7 @@ static BOOLEAN SmRestForRun(SM_EXT *x)
 #if !defined(MSGSMPL_CLASSIC_NT)
 /* ---- The keep-connection mode (design record 02, section 6.2) ------------------ */
 
-static NTSTATUS SmPowerDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context);
+static NTSTATUS NTAPI SmPowerDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context);
 static VOID SmPowerGone(SM_EXT *x, PIRP Irp);
 
 /* The function's MSI capability (Message Control, the address's low 32
@@ -1808,7 +1847,7 @@ static VOID SmPing(SM_EXT *x, const MSGSMPL_PING_REQUEST *request, MSGSMPL_PING_
             o->Processor++;
 #if defined(MSGSMPL_CLASSIC_NT)
         /* as the legacy build binds its own thread (design record 01, section 7.5) */
-        if (bit != 0 && ((UCHAR)*KeNumberProcessors == 1 ||
+        if (bit != 0 && (MSGIRQP_PROCESSORS() == 1 ||
             NT_SUCCESS(NtSetInformationThread(NtCurrentThread(), ThreadAffinityMask, &bit, sizeof(bit))))) {
             x->RunProcessor = o->Processor;     /* the trigger and the routine on one processor */
             bound = TRUE;
@@ -1854,7 +1893,7 @@ static VOID SmPing(SM_EXT *x, const MSGSMPL_PING_REQUEST *request, MSGSMPL_PING_
         if (bound) {                            /* the same, as the thread was bound: it serves
                                                    the next run too */
             bit = SmActive();
-            if ((UCHAR)*KeNumberProcessors > 1)
+            if (MSGIRQP_PROCESSORS() > 1)
                 (VOID)NtSetInformationThread(NtCurrentThread(), ThreadAffinityMask, &bit, sizeof(bit));
         }
 #endif
@@ -1921,7 +1960,7 @@ static VOID SmPing(SM_EXT *x, const MSGSMPL_PING_REQUEST *request, MSGSMPL_PING_
    of the system's waits behind a cancel, so Behind is not set. All of it
    under the cancel spin lock, whose release is this routine's last
    access to the request or the device (the cancel barrier). */
-static VOID SmCancel(PDEVICE_OBJECT Fdo, PIRP Irp)
+static VOID NTAPI SmCancel(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     KIRQL irql = Irp->CancelIrql;
 
@@ -2065,7 +2104,7 @@ static NTSTATUS SmAdmit(SM_EXT *x, PIRP Irp, const MSGSMPL_PING_REQUEST *Run)
     return st;
 }
 
-static NTSTATUS SmControl(PDEVICE_OBJECT Fdo, PIRP Irp)
+static NTSTATUS NTAPI SmControl(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     SM_EXT *x = (SM_EXT *)Fdo->DeviceExtension;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -2120,7 +2159,7 @@ static NTSTATUS SmControl(PDEVICE_OBJECT Fdo, PIRP Irp)
    load-driver privilege, enabled, may open the device (design record 02,
    section 5): such a caller can load any driver already. A file object
    this driver opened carries the device in FsContext until its cleanup. */
-static NTSTATUS SmCreateClose(PDEVICE_OBJECT Fdo, PIRP Irp)
+static NTSTATUS NTAPI SmCreateClose(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     SM_EXT *x = (SM_EXT *)Fdo->DeviceExtension;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -2158,7 +2197,7 @@ static NTSTATUS SmCreateClose(PDEVICE_OBJECT Fdo, PIRP Irp)
 
 /* ---- Plug and Play ------------------------------------------------------------ */
 
-static NTSTATUS SmDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
+static NTSTATUS NTAPI SmDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 {
     UNREFERENCED_PARAMETER(Fdo);
     UNREFERENCED_PARAMETER(Irp);
@@ -2185,7 +2224,7 @@ static NTSTATUS SmForwardWait(SM_EXT *x, PIRP Irp)
 
 /* A request passed down keeps its hold on the remove lock until the lower
    drivers have completed it. */
-static NTSTATUS SmPassDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
+static NTSTATUS NTAPI SmPassDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 {
     UNREFERENCED_PARAMETER(Fdo);
     if (Irp->PendingReturned)
@@ -2303,6 +2342,7 @@ static NTSTATUS SmStart(SM_EXT *x, PIRP Irp)
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
     PCM_RESOURCE_LIST list = sp->Parameters.StartDevice.AllocatedResourcesTranslated;
     PCM_PARTIAL_RESOURCE_DESCRIPTOR d;
+    PCM_PARTIAL_RESOURCE_LIST part;
     MSGIRQ_CONNECT_PARAMS p;
     MSGIRQ_CAPABILITIES caps;
     PHYSICAL_ADDRESS phys;
@@ -2318,8 +2358,11 @@ static NTSTATUS SmStart(SM_EXT *x, PIRP Irp)
     phys.QuadPart = 0;
     if (list == NULL || list->Count == 0)
         return STATUS_DEVICE_CONFIGURATION_ERROR;
-    for (n = 0; n < list->List[0].PartialResourceList.Count; n++) {
-        d = &list->List[0].PartialResourceList.PartialDescriptors[n];
+    /* through a pointer of its own: GCC takes List[0]'s one-element array for its
+       whole length and would end this loop after the first descriptor */
+    part = &list->List[0].PartialResourceList;
+    for (n = 0; n < part->Count; n++) {
+        d = &part->PartialDescriptors[n];
         if (d->Type == CmResourceTypeMemory && !memory) {
             phys = d->u.Memory.Start;
             length = d->u.Memory.Length;
@@ -2393,7 +2436,7 @@ static VOID SmLinkName(ULONG Index, WCHAR *b, PCWSTR prefix)
     b[n] = 0;
 }
 
-static NTSTATUS SmPnp(PDEVICE_OBJECT Fdo, PIRP Irp)
+static NTSTATUS NTAPI SmPnp(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     SM_EXT *x = (SM_EXT *)Fdo->DeviceExtension;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -2556,7 +2599,7 @@ static VOID SmPowerGone(SM_EXT *x, PIRP Irp)
 }
 
 /* W4, and W2's end: the IRP on its way back up. */
-static NTSTATUS SmPowerDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
+static NTSTATUS NTAPI SmPowerDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 {
     SM_EXT *x = (SM_EXT *)Context;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -2591,7 +2634,7 @@ static NTSTATUS SmPowerDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
    which re-arms, unmasks and completes it (the contract's passive
    continuation is the run's own thread). Otherwise W2, and the run's wait
    ends all the same. */
-static NTSTATUS SmWakeDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
+static NTSTATUS NTAPI SmWakeDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 {
     SM_EXT *x = (SM_EXT *)Context;
     KIRQL irql;
@@ -2620,8 +2663,8 @@ static NTSTATUS SmWakeDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
    nobody else, owns the kept system IRP, which gets the device IRP's
    status. It starts nothing, and may run after the device's thread has
    ended: the system IRP's hold on the remove lock is what P8 waits for. */
-static VOID SmDevDone(PDEVICE_OBJECT Fdo, UCHAR Minor, POWER_STATE State, PVOID Context,
-                      PIO_STATUS_BLOCK Io)
+static VOID NTAPI SmDevDone(PDEVICE_OBJECT Fdo, UCHAR Minor, POWER_STATE State, PVOID Context,
+                            PIO_STATUS_BLOCK Io)
 {
     PIRP s = (PIRP)Context;
     SM_EXT *x = (SM_EXT *)s->Tail.Overlay.DriverContext[0];
@@ -2640,7 +2683,7 @@ static VOID SmDevDone(PDEVICE_OBJECT Fdo, UCHAR Minor, POWER_STATE State, PVOID 
    set or as a query. The device IRP is asked for inside a section: after
    a removal none is asked for, and the removal goes on only when the
    call has been made or will not be. */
-static NTSTATUS SmSysDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
+static NTSTATUS NTAPI SmSysDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 {
     SM_EXT *x = (SM_EXT *)Context;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -2664,7 +2707,7 @@ static NTSTATUS SmSysDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
     return STATUS_SUCCESS;
 }
 
-static NTSTATUS SmPower(PDEVICE_OBJECT Fdo, PIRP Irp)
+static NTSTATUS NTAPI SmPower(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     SM_EXT *x = (SM_EXT *)Fdo->DeviceExtension;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -2737,7 +2780,7 @@ static NTSTATUS SmPower(PDEVICE_OBJECT Fdo, PIRP Irp)
    One thing at a time, in a fixed order: a reserved run, to its completed
    request; then the oldest held Dx IRP; then, told to end and with
    nothing left, the end. */
-static VOID SmMain(PVOID Context)
+static VOID NTAPI SmMain(PVOID Context)
 {
     SM_EXT *x = (SM_EXT *)Context;
     PLIST_ENTRY e;
@@ -2793,7 +2836,7 @@ static VOID SmMain(PVOID Context)
 }
 
 /* R8. */
-static NTSTATUS SmPass(PDEVICE_OBJECT Fdo, PIRP Irp)
+static NTSTATUS NTAPI SmPass(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     SM_EXT *x = (SM_EXT *)Fdo->DeviceExtension;
     NTSTATUS st;
@@ -2804,7 +2847,7 @@ static NTSTATUS SmPass(PDEVICE_OBJECT Fdo, PIRP Irp)
     return SmPassDown(x, Irp);
 }
 
-static NTSTATUS SmAdd(PDRIVER_OBJECT Driver, PDEVICE_OBJECT Pdo)
+static NTSTATUS NTAPI SmAdd(PDRIVER_OBJECT Driver, PDEVICE_OBJECT Pdo)
 {
     PDEVICE_OBJECT fdo;
     SM_EXT *x;
@@ -2880,7 +2923,7 @@ static NTSTATUS SmAdd(PDRIVER_OBJECT Driver, PDEVICE_OBJECT Pdo)
    left, and the claim thread was never left alone in a call, so it is
    idle and its join waits for nothing but its own last steps. Then the
    library's last call gives its mapping back. */
-static VOID SmUnload(PDRIVER_OBJECT Driver)
+static VOID NTAPI SmUnload(PDRIVER_OBJECT Driver)
 {
     KIRQL irql;
 
@@ -2896,7 +2939,7 @@ static VOID SmUnload(PDRIVER_OBJECT Driver)
     (VOID)MsgIrqUninitialize();
 }
 
-NTSTATUS DriverEntry(PDRIVER_OBJECT Driver, PUNICODE_STRING Path)
+NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT Driver, PUNICODE_STRING Path)
 {
     NTSTATUS st;
     ULONG n;
@@ -2941,7 +2984,7 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT Driver, PUNICODE_STRING Path)
 /* The run thread. A run is a request's until its Done event is set: the
    thread's last access to it. The image is never unloaded, and the
    thread never ends. */
-static VOID SmRunThread(PVOID Context)
+static VOID NTAPI SmRunThread(PVOID Context)
 {
     SM_RUN *r;
 
@@ -3026,7 +3069,7 @@ static NTSTATUS SmPingRequest(SM_EXT *x, PIRP Irp, ULONG InLength, ULONG OutLeng
     return SmComplete(Irp, STATUS_SUCCESS, sizeof(MSGSMPL_PING_OUT));
 }
 
-static NTSTATUS SmControl(PDEVICE_OBJECT Dev, PIRP Irp)
+static NTSTATUS NTAPI SmControl(PDEVICE_OBJECT Dev, PIRP Irp)
 {
     SM_EXT *x = (SM_EXT *)Dev->DeviceExtension;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -3046,7 +3089,7 @@ static NTSTATUS SmControl(PDEVICE_OBJECT Dev, PIRP Irp)
     }
 }
 
-static NTSTATUS SmCreateClose(PDEVICE_OBJECT Dev, PIRP Irp)
+static NTSTATUS NTAPI SmCreateClose(PDEVICE_OBJECT Dev, PIRP Irp)
 {
     UNREFERENCED_PARAMETER(Dev);
     if (IoGetCurrentIrpStackLocation(Irp)->MajorFunction == IRP_MJ_CREATE && !MsgCapMayOpen(Irp))
@@ -3065,7 +3108,7 @@ static BOOLEAN SmScan(SM_EXT *x)
     UCHAR header;
 
     if (SmAssign == NULL) {
-        if ((UCHAR)*KeNumberProcessors != 1)
+        if (MSGIRQP_PROCESSORS() != 1)
             return FALSE;
         /* NT 3.1: every bus, slot and function through the ports; an absent
            one answers all ones. */
@@ -3141,11 +3184,12 @@ static VOID SmStart(SM_EXT *x, PDRIVER_OBJECT Driver, PUNICODE_STRING Path, PDEV
 {
     PCM_RESOURCE_LIST list = NULL;
     PCM_PARTIAL_RESOURCE_DESCRIPTOR d;
+    PCM_PARTIAL_RESOURCE_LIST part;
     MSGIRQ_CONNECT_PARAMS p;
     MSGIRQ_CAPABILITIES caps;
     PHYSICAL_ADDRESS bar, phys;
     ULONG n, space, kind, length = 0, level = 0, vector = 0;
-    BOOLEAN memory = FALSE, interrupt = FALSE, rest = FALSE;
+    BOOLEAN memory = FALSE, wired = FALSE, rest = FALSE;
     UCHAR share = CmResourceShareUndetermined;
     USHORT flags = 0;
     KIRQL irql;
@@ -3179,10 +3223,10 @@ static VOID SmStart(SM_EXT *x, PDRIVER_OBJECT Driver, PUNICODE_STRING Path, PDEV
                 level = vector = line;
                 share = CmResourceShareShared;
                 flags = CM_RESOURCE_INTERRUPT_LEVEL_SENSITIVE;
-                interrupt = TRUE;
+                wired = TRUE;
             }
         }
-        if (!memory || !interrupt) {
+        if (!memory || !wired) {
             x->AssignStatus = STATUS_UNSUCCESSFUL;
             return;
         }
@@ -3192,23 +3236,24 @@ static VOID SmStart(SM_EXT *x, PDRIVER_OBJECT Driver, PUNICODE_STRING Path, PDEV
         x->AssignStatus = SmAssign(Path, NULL, Driver, Dev, PCIBus, x->Bus, x->Slot, &list);
         if (!NT_SUCCESS(x->AssignStatus) || list == NULL)
             return;
-        for (n = 0; list->Count != 0 && n < list->List[0].PartialResourceList.Count; n++) {
-            d = &list->List[0].PartialResourceList.PartialDescriptors[n];
+        part = &list->List[0].PartialResourceList;      /* as in the WDM driver's SmStart */
+        for (n = 0; list->Count != 0 && n < part->Count; n++) {
+            d = &part->PartialDescriptors[n];
             if (d->Type == CmResourceTypeMemory && !memory) {
                 bar = d->u.Memory.Start;
                 length = d->u.Memory.Length;
                 memory = TRUE;
-            } else if (d->Type == CmResourceTypeInterrupt && !interrupt) {
+            } else if (d->Type == CmResourceTypeInterrupt && !wired) {
                 level = d->u.Interrupt.Level;
                 vector = d->u.Interrupt.Vector;
                 share = d->ShareDisposition;
                 flags = d->Flags;
-                interrupt = TRUE;
+                wired = TRUE;
             }
         }
         ExFreePool(list);
     }
-    if (interrupt) {
+    if (wired) {
         x->Line.Vector = HalGetInterruptVector(SmAssign == NULL ? Isa : PCIBus,
             SmAssign == NULL ? 0 : x->Bus, level, vector, &irql, &affinity);
         x->Line.Irql = irql;
@@ -3248,7 +3293,7 @@ static VOID SmStart(SM_EXT *x, PDRIVER_OBJECT Driver, PUNICODE_STRING Path, PDEV
     x->MsixMessages = caps.MsixMessages;
 }
 
-NTSTATUS DriverEntry(PDRIVER_OBJECT Driver, PUNICODE_STRING Path)
+NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT Driver, PUNICODE_STRING Path)
 {
     UNICODE_STRING name, link;
     PDEVICE_OBJECT dev;

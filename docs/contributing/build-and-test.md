@@ -132,6 +132,13 @@ The WDM sample drivers are built with the **Windows 2000 DDK and Visual C++
 and the proven route for drivers on 2000 and XP. The console front-ends are
 built with Open Watcom 2.0 (Visual C++ 6.0 also works).
 
+The header and the samples' driver also build with Open Watcom 2.0 and
+MinGW-w64 (GCC 13, x86 and x64). `test/compilers/check-compilers.py`
+builds every configuration with each compiler, compares the binary layout
+and the routines with inline assembly, runs the host tests and checks the
+images. The build scripts and the releases use the kits in the table
+below. The [README](../../README.md#compilers) lists what ran in guests.
+
 | Builds | Toolchain |
 |---|---|
 | WDM sample driver for 2000/XP (and Vista+ through forwarding) | Windows 2000 DDK (`build.exe`) + Visual C++ 6.0 |
@@ -148,6 +155,8 @@ overrides each default.
 | Visual C++ 6.0 | `tools/MSVC600` | `MSVC6_ROOT` | run in place, no installer: `VC98\BIN` and `Common\MSDev98\Bin` on `PATH`; `cl.exe` 12.00.8804 |
 | Windows 2000 DDK | `tools/ntddk` | `DDK_ROOT` | `inc\ddk`, `inc`, `libfre`/`libchk`, `build.exe`; its `bin\ml.exe` is MASM 6.13. It has no `inc\crt`, so the CRT headers (`excpt.h` and friends) come from VC6's `VC98\Include` |
 | WDK 7.1 | `tools/WinDDK71` | `WDK71_ROOT` | the amd64 build only (`bin\setenv.bat <root> fre x64 WNET`) |
+| Open Watcom 2.0 | `tools/watcom` | `WATCOM_ROOT` | the compiler check only; its DDK headers and libraries are in `h\nt\ddk` and `lib386\nt\ddk` |
+| MinGW-w64, GCC 13 | WSL | `MINGW_PREFIX` | the compiler check only; its DDK headers are part of it |
 
 Checked on 2026-11-01: VC6 compiles a `DriverEntry` against the
 2000 DDK's `ntddk.h` with `/Gz /D_X86_=1 /Di386=1 /DSTD_CALL`, the DDK's
@@ -268,7 +277,7 @@ MSI).
   `MSI4NT_DATE` is older than the last commit that touched the header.
   It then uses Python 3.7 or later and Git with `git archive --mtime`
   support to verify the package, rebuild its ZIP from the local
-  `v1.1.0` tag and run the release verifier tests. By default, missing
+  `v1.1.1` tag and run the release verifier tests. By default, missing
   Python, Git, the checkout or the local tag produces a warning and
   the host tests continue. Passing a ZIP path requires release
   verification and checks that archive.

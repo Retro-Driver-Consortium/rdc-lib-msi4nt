@@ -410,7 +410,7 @@ a driver can test with `#if` or print:
 |---|---|
 | `MSI4NT_VERSION_MAJOR`, `MSI4NT_VERSION_MINOR`, `MSI4NT_VERSION_PATCH` | the three numbers of the version |
 | `MSI4NT_VERSION` | the integer the signature embeds: the major number (defined as `MSI4NT_VERSION_MAJOR`) |
-| `MSI4NT_VERSION_STRING` | `"major.minor.patch"`, for example `"1.1.0"` |
+| `MSI4NT_VERSION_STRING` | `"major.minor.patch"`, for example `"1.1.1"` |
 | `MSI4NT_VERSION_NUM` | `major * 10000 + minor * 100 + patch`, for `#if` comparisons |
 | `MSI4NT_DATE` | the day the header was last edited, `"yyyy-mm-dd"` (ISO 8601) |
 

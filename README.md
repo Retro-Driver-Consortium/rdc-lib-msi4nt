@@ -4,8 +4,6 @@
 drivers, and for NT 4.0 and NT 3.x under [rdc-winwdm](https://github.com/Retro-Driver-Consortium/rdc-winwdm) or through the classic build, with an API
 shaped like Vista's `IoConnectInterruptEx`.*
 
-Source and documentation are in [rdc-lib-msi4nt](https://github.com/Retro-Driver-Consortium/rdc-lib-msi4nt).
-
 **msi4nt is not a driver you install. It is meant to be adopted by other
 NT drivers, from Windows NT 3.1 to XP.**
 
@@ -65,15 +63,17 @@ whose MSI-X goes through msi4nt; the last is a sample program's console.
 
 ![MSI4NT Monitor on Windows XP SP3](docs/images/mon-xp.png)
 
-Windows XP SP3 (x86), "ACPI Multiprocessor PC" HAL.
+Windows XP SP3 (x86), "ACPI Multiprocessor PC" HAL, `PinPrivate` set to 1.
 
 ![MSI4NT Monitor on Windows 2000 SP4](docs/images/mon-2k.png)
 
-Windows 2000 SP4, "MPS Multiprocessor PC" HAL, two processors.
+Windows 2000 SP4, "MPS Multiprocessor PC" HAL, two processors,
+`PinPrivate` set to 1.
 
 ![MSI4NT Monitor on Windows XP x64](docs/images/mon-xp64.png)
 
-Windows XP x64 SP2, built for amd64 from this repository, two processors.
+Windows XP x64 SP2, built for amd64 from this repository, two processors,
+`PinPrivate` set to 1.
 
 ![msgping on Windows XP SP3](docs/images/ping-xp.png)
 
@@ -93,6 +93,129 @@ msi4nt and counts 1000 delivered.
    connection, stop and unload sequence; call `MsgIrqUninitialize`
    before the driver's image goes.
 3. Ship MSI4HLPR.SYS (or pass your own lookup in `MSGIRQ_HOST.Resolve`).
+
+### In short
+
+A driver for Windows 2000 and later, in three parts. `MyTakeInterrupt` stands for your own code: it reads and acknowledges the device's interrupt status, queues your DPC, and returns FALSE when the device had nothing.
+
+Include the header and initialize:
+
+<!-- sample: test/guide/readme-example.c readme-start -->
+```c
+#include <ntddk.h>
+#define MSI4NT_IMPLEMENTATION               /* in one .c file of the driver only */
+#include "msi4nt.h"
+
+typedef struct _MY_DEVICE {
+    PDEVICE_OBJECT Pdo;
+    ULONG Bus, Dev, Func;                   /* from IoGetDeviceProperty */
+    MSGIRQ_LINE_RESOURCE Line;              /* the translated interrupt resource */
+    PMSGIRQ_MESSAGE_INFO Info;              /* the MSI connection, or NULL */
+    PKINTERRUPT LineObject;                 /* the INTx connection, or NULL */
+} MY_DEVICE;
+
+static PDRIVER_OBJECT MyDriver;
+
+NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
+{
+    MyDriver = DriverObject;
+    (VOID)MsgIrqInitializeForDriver(NULL, DriverObject);
+    /* your dispatch routines; DriverUnload calls MsgIrqUninitialize() last */
+    return STATUS_SUCCESS;
+}
+```
+
+Connect at the start of the device, and use the interrupt line (INTx) when MSI is not available:
+
+<!-- sample: test/guide/readme-example.c readme-connect -->
+```c
+static BOOLEAN __stdcall MyMessageIsr(PKINTERRUPT Interrupt, PVOID Context, ULONG MessageID)
+{
+    return MyTakeInterrupt((MY_DEVICE *)Context);
+}
+
+static BOOLEAN NTAPI MyLineIsr(PKINTERRUPT Interrupt, PVOID Context)
+{
+    return MyTakeInterrupt((MY_DEVICE *)Context);
+}
+
+static VOID MyParams(MY_DEVICE *x, MSGIRQ_CONNECT_PARAMS *p)
+{
+    RtlZeroMemory(p, sizeof(*p));
+    p->Version = MSGIRQ_CONNECT_MESSAGE_BASED;
+    p->MessageBased.PhysicalDeviceObject = x->Pdo;
+    p->MessageBased.Bus = x->Bus;
+    p->MessageBased.Dev = x->Dev;
+    p->MessageBased.Func = x->Func;
+    p->MessageBased.LineInterrupt = x->Line;
+    p->MessageBased.MessageType = MSGIRQ_MESSAGE_ANY;
+    p->MessageBased.MessagesWanted = 1;
+    p->MessageBased.MessageServiceRoutine = MyMessageIsr;
+    p->MessageBased.ServiceContext = x;
+}
+
+/* IRP_MN_START_DEVICE, after the lower drivers, the device's causes masked */
+static NTSTATUS MyConnect(MY_DEVICE *x)
+{
+    MSGIRQ_CONNECT_PARAMS p;
+    ULONG status;
+
+    MyParams(x, &p);
+    status = MsgIrqConnect(&p, &x->Info);   /* may wait until Windows grants a free IRQ */
+    if (status == MSGIRQ_STATUS_OK)
+        return STATUS_SUCCESS;              /* now unmask the causes */
+    if (status == MSGIRQ_STATUS_CLAIM_KEPT)
+        MyDriver->DriverUnload = NULL;      /* stay loaded until the restart */
+    if (status == MSGIRQ_STATUS_CLAIM_KEPT || status == MSGIRQ_STATUS_CONFIG_ACCESS ||
+        status == MSGIRQ_STATUS_IN_USE || status == MSGIRQ_STATUS_BRAKED || x->Line.Vector == 0)
+        return STATUS_DEVICE_CONFIGURATION_ERROR;       /* no INTx: call MyDisconnect */
+    return IoConnectInterrupt(&x->LineObject, MyLineIsr, x, NULL, x->Line.Vector, x->Line.Irql, x->Line.Irql,
+                              x->Line.Mode, (BOOLEAN)(x->Line.ShareDisposition == CmResourceShareShared),
+                              x->Line.Affinity, FALSE);
+}
+```
+
+Disconnect when the device stops or is removed:
+
+<!-- sample: test/guide/readme-example.c readme-disconnect -->
+```c
+/* The causes masked, your DPC finished. Flags: 0 at a stop,
+   MSGIRQ_DISCONNECT_ABSENT_OK when the device is removed. */
+static VOID MyDisconnect(MY_DEVICE *x, ULONG Flags)
+{
+    MSGIRQ_CONNECT_PARAMS p;
+
+    if (x->Info != NULL && MsgIrqDisconnect(x->Info, Flags) != MSGIRQ_STATUS_OK) {
+        /* MSI is not proven off: msi4nt keeps the vector until the restart */
+        (VOID)MsgIrqDisconnect(x->Info, MSGIRQ_DISCONNECT_QUARANTINE);
+        MyDriver->DriverUnload = NULL;
+    } else if (x->Info != NULL) {
+        MyParams(x, &p);
+        if (MsgIrqIsaRelease(&p) == MSGIRQ_STATUS_CLAIM_KEPT)
+            MyDriver->DriverUnload = NULL;  /* the free IRQ could not be given back */
+    }
+    x->Info = NULL;
+    if (x->LineObject != NULL)
+        IoDisconnectInterrupt(x->LineObject);
+    x->LineObject = NULL;
+}
+```
+
+The [developer guide](docs/using/developer-guide.md) has the complete driver. It also finds `Line` and the PCI location, masks the device, stops its bus mastering before a quarantine, and handles power changes, a stop that Windows cancels and a device pulled out. If MSI ran before an INTx connection, clear Interrupt Disable in the PCI command register first.
+
+### Compilers
+
+| Compiler, version used | For | WDM driver | Classic NT driver |
+|---|---|---|---|
+| Visual C++ 6.0 (12.00.8804), Windows 2000 DDK | x86 | yes | yes |
+| WDK 7.1 (15.00.30729.207) | x64 | yes | |
+| Open Watcom 2.0 (build of 2026-11-01), its own DDK headers | x86 | yes | yes |
+| MinGW-w64 (GCC 13), its own DDK headers | x86 | yes | yes |
+| MinGW-w64 (GCC 13), its own DDK headers | x64 | yes | |
+
+"Yes" means that the header compiles as C and C++ without warnings in every supported configuration, and that the sample driver built with it passed in QEMU.
+
+With GCC, walk the start resources through a `PCM_PARTIAL_RESOURCE_LIST` pointer: the usual loop over `List[0].PartialResourceList.PartialDescriptors[i]` ends after the first entry, and the driver does not find its memory or interrupt. The [developer guide](docs/using/developer-guide.md#other-compilers) has the loop and the build options.
 
 ### Choosing the interrupt route
 
@@ -201,8 +324,9 @@ hosted image. The protocol and guest coverage are in
 ## Building the samples and tests
 
 - Build the lookup helper in `src/helper` as well as the samples and tests.
-- You need Visual C++ 6.0 and the Windows 2000 DDK; WDK 7.1 for amd64;
-  the NT 4.0 DDK (`NT4DDK_ROOT`) for the classic sample driver.
+- The build scripts use Visual C++ 6.0 and the Windows 2000 DDK; WDK 7.1 for amd64;
+  the NT 4.0 DDK (`NT4DDK_ROOT`) for the classic sample driver. Your own
+  driver can use any compiler of the table under [Compilers](#compilers).
 - The kits are not in the repository. The scripts look under `tools\` or
   where `MSVC6_ROOT`, `DDK_ROOT` and `WDK71_ROOT` point
   ([build and test](docs/contributing/build-and-test.md), "Toolchains").
@@ -215,7 +339,7 @@ From the repository's root:
 | `src\samples\guide\build.cmd` | The developer guide's example driver, x86 and amd64 |
 | `src\samples\msginfo\build.cmd`, `msgping\build.cmd`, `msgsoak\build.cmd` | The sample programs and their driver into `out\samples\<arch>\` |
 | `src\samples\platform\nt-legacy\build.cmd` | The classic driver, one image for NT 3.1 to 4.0, into `out\samples\classic\` |
-| `test\host\run.cmd` | Runs the library's host tests. [Release checks](releases/README.md) require Python 3.7 or later, Git with `git archive --mtime` support, a `.git` checkout and the local `v1.1.0` tag |
+| `test\host\run.cmd` | Runs the library's host tests. [Release checks](releases/README.md) require Python 3.7 or later, Git with `git archive --mtime` support, a `.git` checkout and the local `v1.1.1` tag |
 | `test\build\run.cmd` | Compiles the library in every supported configuration and checks each image's imports |
 
 ## What has been tested
@@ -349,7 +473,7 @@ Open an issue in this repository and include:
 
 ## Status
 
-Version 1.1.0 (2026-12-11).
+Version 1.1.1 (2026-12-30).
 
 ## Credits
 

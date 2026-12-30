@@ -5,7 +5,7 @@ The repository layout. What exists so far: `docs/`, `src/include/`,
 `src/samples/common/`, `src/samples/msginfo/`, `src/samples/msgping/`,
 `src/samples/msgsoak/`, `src/samples/platform/wdm/`, `docs/RESULTS.md`,
 `test/host/`, `test/build/`, `test/guide/`, `test/release/`, `releases/`
-(including the 1.0.0 and 1.1.0 packages), `AGENTS.md`, `CLAUDE.md`, `README.md`,
+(including the 1.0.0, 1.1.0 and 1.1.1 packages), `AGENTS.md`, `CLAUDE.md`, `README.md`,
 `LICENSE`, `LICENSE-docs.md` and `.gitignore`. The rest
 is the planned layout, created as each roadmap phase starts. Build output
 goes to `out/`, which is not tracked.

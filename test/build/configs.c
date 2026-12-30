@@ -46,7 +46,7 @@ typedef char CONFIGS_ISA_API[(sizeof(&MsgIrqIsaClaim) && sizeof(&MsgIrqIsaReleas
 #ifdef __cplusplus
 extern "C"
 #endif
-NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
+NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
     UNREFERENCED_PARAMETER(DriverObject);
     UNREFERENCED_PARAMETER(RegistryPath);

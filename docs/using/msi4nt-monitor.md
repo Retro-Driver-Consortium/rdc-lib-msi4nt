@@ -172,7 +172,7 @@ One row per controller the driver has started:
 | Interrupts | how many times the controller's interrupt was taken (one interrupt may carry several events) |
 | Per second | interrupts in the last second |
 | Last cause | the event of the last interrupt: "Command completion" (Fire interrupt's No Op), "Port change (port n)", or "Other" |
-| Status | "Running", "Running (no interrupt line from the firmware: ISA IRQ n claimed)", either with "; MESSAGES LOST" when a message did not arrive, or why not (below) |
+| Status | "Running", "Running (ISA IRQ n claimed)", "Running (no interrupt line from the firmware: ISA IRQ n claimed)", each with "; MESSAGES LOST" when a message did not arrive, or why not (below) |
 
 Under the list, the selected row (else the first) in full: the status,
 the message's address and data, and the counts that tell a delivered

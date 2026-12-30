@@ -34,7 +34,7 @@
 #endif
 #define MSIMON_STR2(x) #x
 #define MSIMON_STR(x) MSIMON_STR2(x)
-#define MSIMON_NAME "MSI4NT Monitor " MSIMON_STR(MSIMON_VMAJOR) "." MSIMON_STR(MSIMON_VMINOR) "." \
+#define MSIMON_NAME "RDC MSI4NT Monitor " MSIMON_STR(MSIMON_VMAJOR) "." MSIMON_STR(MSIMON_VMINOR) "." \
                     MSIMON_STR(MSIMON_VPATCH)
 
 #define ID_LIST     100
@@ -125,7 +125,9 @@ static void status_text(const MSIMON_STATE *s, char *b, int n)
 {
     switch (s->Stage) {
     case MSIMON_STAGE_RUNNING:
-        if (s->Source == MSIMON_SRC_CLAIM)
+        if (s->Source == MSIMON_SRC_CLAIM && !s->NoLine)
+            _snprintf(b, n, "Running (ISA IRQ %lu claimed)%s", s->ClaimIrq, s->Lost ? "; MESSAGES LOST" : "");
+        else if (s->Source == MSIMON_SRC_CLAIM)
             _snprintf(b, n, "Running (no interrupt line from the firmware: ISA IRQ %lu claimed)%s", s->ClaimIrq,
                       s->Lost ? "; MESSAGES LOST" : "");
         else

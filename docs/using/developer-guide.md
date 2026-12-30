@@ -103,10 +103,11 @@ the same in every file, or in `C_DEFINES`:
 
 The full list is in the [API](api.md), "Advanced".
 
-**Tool chains.** x86: Visual C++ 6.0 with the Windows 2000 DDK (`ntddk.h`
+**Tool chains.** The example is built with these. x86: Visual C++ 6.0 with the Windows 2000 DDK (`ntddk.h`
 first, or `wdm.h` in a hosted build). amd64: WDK 7.1 in its `x64`
 `WNET` environment. `src/samples/guide/build.cmd` shows the compiler and
-linker flags of both.
+linker flags of both. For Open Watcom and MinGW-w64 see
+[Other compilers](#other-compilers).
 
 **Imports.** The default x86 image adds only names 98 FE, 98 SE and ME
 export. NT lookup comes from the helper or Resolve, and the Vista calls
@@ -120,6 +121,53 @@ floating point), so it adds no import your audit has to explain.
 **The signature.** Every image that compiles the library in carries the
 text `msi4nt 1 (c) 2026 Yeo Kheng Meng` ([API](api.md), "The
 signature"). Leave it there, with the licence notice.
+
+### Other compilers
+
+Open Watcom 2 and MinGW-w64 (GCC) build the header too, with their own
+DDK headers. The [README](../../README.md#compilers) says what was
+tested, and `test/compilers/check-compilers.py` has the complete compiler
+and linker lines. Mark every routine Windows calls `NTAPI`: these
+compilers do not make `__stdcall` the default, and GCC only warns about a
+wrong one.
+
+**The resource list with GCC.** `CM_RESOURCE_LIST` declares its arrays
+with one element. GCC takes that as the real length when the loop goes
+through `List[0]`, ends the loop after the first descriptor, and the
+driver does not find its other resources:
+
+```c
+for (i = 0; i < res->List[0].PartialResourceList.Count; i++)
+    d = &res->List[0].PartialResourceList.PartialDescriptors[i];    /* wrong with GCC */
+```
+
+Go through a pointer to the inner list. This is correct with every compiler:
+
+```c
+PCM_PARTIAL_RESOURCE_LIST list = &res->List[0].PartialResourceList;
+
+for (i = 0; i < list->Count; i++)
+    d = &list->PartialDescriptors[i];
+```
+
+For code you cannot change, `-fno-aggressive-loop-optimizations` keeps
+the first form working. `-O1` and `-fstrict-flex-arrays=0` do not. Both
+the pointer and the switch were tested with GCC 13.
+
+| MinGW-w64 option or file | Why |
+|---|---|
+| `-D_WIN32_WINNT=0x0500 -DNTDDI_WINVISTA=0x06000000` | a driver for 2000 and XP; without the second, `wdm.h` does not compile for them |
+| `-march=i486` (x86) | no newer instructions; the header needs a 486 |
+| `-ffreestanding -fno-builtin -fno-strict-aliasing` | no C library, and the casts kernel code makes |
+| your own `memset` and `memcpy` (`test/compilers/gccmem.c`), `-lgcc` | `RtlZeroMemory` and 64-bit division call them |
+| no `-mrtd` | MinGW-w64's import libraries do not fit it |
+
+| Open Watcom option or file | Why |
+|---|---|
+| `-bt=nt -zl -s -zp8 -ei -dPOOL_TAGGING=1` | no C library start-up, no stack checks, the DDK's structure layout |
+| `clib3s.lib` at the link | 64-bit arithmetic and `memset` |
+| an import library of your own for a classic NT driver | the kit's lacks `KeRaiseIrql`, `KeLowerIrql`, `ObDereferenceObject`, `IoCompleteRequest` and `KeNumberProcessors` |
+| not `KeGetCurrentProcessorNumber` or `*KeNumberProcessors` from its headers | both read a wrong address in the kernel; `MSGIRQP_KE_CPU()` in `msi4nt.h` shows the correct read |
 
 ## 3. The smallest driver, step by step
 
@@ -372,6 +420,7 @@ static NTSTATUS GdStart(GD_EXT *x, PIRP Irp)
 {
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
     PCM_RESOURCE_LIST res = sp->Parameters.StartDevice.AllocatedResourcesTranslated;
+    PCM_PARTIAL_RESOURCE_LIST list;
     ULONG i, len, addr;
     ULONG st;
 
@@ -396,8 +445,9 @@ static NTSTATUS GdStart(GD_EXT *x, PIRP Irp)
 
     /* the device's own line, from the translated resources */
     RtlZeroMemory(&x->Line, sizeof(x->Line));
-    for (i = 0; res != NULL && i < res->List[0].PartialResourceList.Count; i++) {
-        PCM_PARTIAL_RESOURCE_DESCRIPTOR d = &res->List[0].PartialResourceList.PartialDescriptors[i];
+    list = res != NULL ? &res->List[0].PartialResourceList : NULL;      /* a pointer: GCC needs it */
+    for (i = 0; list != NULL && i < list->Count; i++) {
+        PCM_PARTIAL_RESOURCE_DESCRIPTOR d = &list->PartialDescriptors[i];
         if (d->Type == CmResourceTypeInterrupt) {
             x->Line.Vector = d->u.Interrupt.Vector;
             x->Line.Irql = (KIRQL)d->u.Interrupt.Level;

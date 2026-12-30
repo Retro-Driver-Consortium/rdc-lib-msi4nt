@@ -4,8 +4,8 @@
  * msi4nt.h - message-signaled interrupts for Windows NT drivers before
  * Vista, with an API shaped like Vista's IoConnectInterruptEx.
  *
- * Version 1.1.0
- * Last edited 2026-12-11
+ * Version 1.1.1
+ * Last edited 2026-12-30
  *
  * The contract is docs/using/api.md; the delivery path is design record 01
  * (docs/contributing/design/01-fake-irq.md), the hosted build and amd64
@@ -39,12 +39,12 @@
  * MSI4NT_VERSION, the integer the signature embeds, is the major number. */
 #define MSI4NT_VERSION_MAJOR 1
 #define MSI4NT_VERSION_MINOR 1
-#define MSI4NT_VERSION_PATCH 0
+#define MSI4NT_VERSION_PATCH 1
 #define MSI4NT_VERSION MSI4NT_VERSION_MAJOR
 #define MSI4NT_VERSION_STRING MSI4NT_STR(MSI4NT_VERSION_MAJOR) "."     MSI4NT_STR(MSI4NT_VERSION_MINOR) "." MSI4NT_STR(MSI4NT_VERSION_PATCH)
 /* major * 10000 + minor * 100 + patch, for #if comparisons. */
 #define MSI4NT_VERSION_NUM (MSI4NT_VERSION_MAJOR * 10000 +     MSI4NT_VERSION_MINOR * 100 + MSI4NT_VERSION_PATCH)
-#define MSI4NT_DATE "2026-12-11"
+#define MSI4NT_DATE "2026-12-30"
 
 /* The signature every image that compiles the implementation carries
  * (docs/using/api.md, "The signature"): the library's name, the header
@@ -432,7 +432,7 @@ typedef struct _MSGIRQ_ISA_PARAMS {
                                            MSGIRQ_POOL_HIGH, else NULL. Read during the
                                            call only */
 } MSGIRQ_ISA_PARAMS;
-#define MSGIRQ_ISA_PARAMS_V1_SIZE ((ULONG)FIELD_OFFSET(MSGIRQ_ISA_PARAMS, Pools))
+#define MSGIRQ_ISA_PARAMS_V1_SIZE ((ULONG)MSI4NT_OFFSET(MSGIRQ_ISA_PARAMS, Pools))
 
 /* Per-IRQ outcome (record 05, section 2.3). */
 #define MSGIRQ_ISA_NOT_TRIED   0
@@ -486,7 +486,7 @@ typedef struct _MSGIRQ_ISA_RESULT {
     ULONG HighSpent;                    /* the upper inputs charged to the driver for the
                                            boot after the call */
 } MSGIRQ_ISA_RESULT;
-#define MSGIRQ_ISA_RESULT_V1_SIZE ((ULONG)FIELD_OFFSET(MSGIRQ_ISA_RESULT, PoolsScanned))
+#define MSGIRQ_ISA_RESULT_V1_SIZE ((ULONG)MSI4NT_OFFSET(MSGIRQ_ISA_RESULT, PoolsScanned))
 
 typedef struct _MSGIRQ_ISA_STATE {
     ULONG Size;                         /* sizeof(MSGIRQ_ISA_STATE) */
@@ -578,35 +578,41 @@ typedef struct _MSGIRQ_HISTORY {
 #endif
 
 /* Layout checks (docs/using/api.md, "Binary layout"). */
+#if defined(__cplusplus) && defined(__WATCOMC__)
+/* Its C++ takes no other form of an offset as a constant. */
+#define MSI4NT_OFFSET(t, f) __offsetof(t, f)
+#else
+#define MSI4NT_OFFSET(t, f) FIELD_OFFSET(t, f)
+#endif
 #define MSI4NT_C_ASSERT(n, e) typedef char MsgIrqAssert_##n[(e) ? 1 : -1]
 MSI4NT_C_ASSERT(event_size, sizeof(MSGIRQ_EVENT) == 32);
-MSI4NT_C_ASSERT(event_kind, FIELD_OFFSET(MSGIRQ_EVENT, Kind) == 12);
-MSI4NT_C_ASSERT(event_arg, FIELD_OFFSET(MSGIRQ_EVENT, Arg) == 16);
+MSI4NT_C_ASSERT(event_kind, MSI4NT_OFFSET(MSGIRQ_EVENT, Kind) == 12);
+MSI4NT_C_ASSERT(event_arg, MSI4NT_OFFSET(MSGIRQ_EVENT, Arg) == 16);
 MSI4NT_C_ASSERT(history_size, sizeof(MSGIRQ_HISTORY) == 32);
 MSI4NT_C_ASSERT(host_platform_size, sizeof(((MSGIRQ_HOST *)0)->Platform) == 4);
 #if defined(MSI4NT_X86)
 MSI4NT_C_ASSERT(entry_size, sizeof(MSGIRQ_MESSAGE_INFO_ENTRY) == 24);
-MSI4NT_C_ASSERT(entry_object, FIELD_OFFSET(MSGIRQ_MESSAGE_INFO_ENTRY, InterruptObject) == 20);
-MSI4NT_C_ASSERT(info_entries, FIELD_OFFSET(MSGIRQ_MESSAGE_INFO, MessageInfo) == 8);
+MSI4NT_C_ASSERT(entry_object, MSI4NT_OFFSET(MSGIRQ_MESSAGE_INFO_ENTRY, InterruptObject) == 20);
+MSI4NT_C_ASSERT(info_entries, MSI4NT_OFFSET(MSGIRQ_MESSAGE_INFO, MessageInfo) == 8);
 MSI4NT_C_ASSERT(line_size, sizeof(MSGIRQ_LINE_RESOURCE) == 20);
 MSI4NT_C_ASSERT(params_size, sizeof(MSGIRQ_CONNECT_PARAMS) == 80);
-MSI4NT_C_ASSERT(host_size_v1, FIELD_OFFSET(MSGIRQ_HOST, Platform) == 20);
+MSI4NT_C_ASSERT(host_size_v1, MSI4NT_OFFSET(MSGIRQ_HOST, Platform) == 20);
 MSI4NT_C_ASSERT(host_size, sizeof(MSGIRQ_HOST) == 24);
 MSI4NT_C_ASSERT(access_size, sizeof(MSGIRQ_CONFIG_ACCESS) == 12);
-MSI4NT_C_ASSERT(isa_size_v1, FIELD_OFFSET(MSGIRQ_ISA_PARAMS, Pools) == 48);
+MSI4NT_C_ASSERT(isa_size_v1, MSI4NT_OFFSET(MSGIRQ_ISA_PARAMS, Pools) == 48);
 MSI4NT_C_ASSERT(isa_size, sizeof(MSGIRQ_ISA_PARAMS) == 108);
-MSI4NT_C_ASSERT(isa_result_v1, FIELD_OFFSET(MSGIRQ_ISA_RESULT, PoolsScanned) == 100);
+MSI4NT_C_ASSERT(isa_result_v1, MSI4NT_OFFSET(MSGIRQ_ISA_RESULT, PoolsScanned) == 100);
 MSI4NT_C_ASSERT(isa_result, sizeof(MSGIRQ_ISA_RESULT) == 400);
 MSI4NT_C_ASSERT(isa_state, sizeof(MSGIRQ_ISA_STATE) == 28);
-MSI4NT_C_ASSERT(isa_state_v1, FIELD_OFFSET(MSGIRQ_ISA_STATE, MemberEntries) == MSGIRQ_ISA_STATE_V1_SIZE);
+MSI4NT_C_ASSERT(isa_state_v1, MSI4NT_OFFSET(MSGIRQ_ISA_STATE, MemberEntries) == MSGIRQ_ISA_STATE_V1_SIZE);
 #else
-MSI4NT_C_ASSERT(host_size_v1, FIELD_OFFSET(MSGIRQ_HOST, Platform) == 40);
+MSI4NT_C_ASSERT(host_size_v1, MSI4NT_OFFSET(MSGIRQ_HOST, Platform) == 40);
 MSI4NT_C_ASSERT(host_size, sizeof(MSGIRQ_HOST) == 48);
 MSI4NT_C_ASSERT(entry_size, sizeof(MSGIRQ_MESSAGE_INFO_ENTRY) == 40);
-MSI4NT_C_ASSERT(entry_object, FIELD_OFFSET(MSGIRQ_MESSAGE_INFO_ENTRY, InterruptObject) == 32);
-MSI4NT_C_ASSERT(info_entries, FIELD_OFFSET(MSGIRQ_MESSAGE_INFO, MessageInfo) == 8);
-MSI4NT_C_ASSERT(isa_size_v1, FIELD_OFFSET(MSGIRQ_ISA_PARAMS, Pools) == 56);
-MSI4NT_C_ASSERT(isa_result_v1, FIELD_OFFSET(MSGIRQ_ISA_RESULT, PoolsScanned) == 100);
+MSI4NT_C_ASSERT(entry_object, MSI4NT_OFFSET(MSGIRQ_MESSAGE_INFO_ENTRY, InterruptObject) == 32);
+MSI4NT_C_ASSERT(info_entries, MSI4NT_OFFSET(MSGIRQ_MESSAGE_INFO, MessageInfo) == 8);
+MSI4NT_C_ASSERT(isa_size_v1, MSI4NT_OFFSET(MSGIRQ_ISA_PARAMS, Pools) == 56);
+MSI4NT_C_ASSERT(isa_result_v1, MSI4NT_OFFSET(MSGIRQ_ISA_RESULT, PoolsScanned) == 100);
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -655,6 +661,42 @@ ULONG MsgIrqIsaQuery(PMSGIRQ_MESSAGE_INFO Info, MSGIRQ_ISA_STATE *State);
 
 #if defined(MSI4NT_IMPLEMENTATION) && !defined(MSI4NT_IMPLEMENTED)
 #define MSI4NT_IMPLEMENTED
+
+/* The form of the inline assembly: Visual C++ and Open Watcom take one
+ * __asm syntax on x86; GCC takes extended asm on x86 and amd64.
+ * Visual C++ for amd64 has none and uses its intrinsics. */
+#if defined(MSI4NT_X86) && (defined(_MSC_VER) || defined(__WATCOMC__))
+#define MSGIRQP_ASM_INTEL 1
+#else
+#define MSGIRQP_ASM_INTEL 0
+#endif
+#if defined(__GNUC__) && !defined(_MSC_VER)
+#define MSGIRQP_ASM_GNU 1
+#else
+#define MSGIRQP_ASM_GNU 0
+#endif
+
+/* Warnings about what this file does on purpose, off for this file alone:
+ * a routine that one configuration does not call, a variable that only an
+ * inline assembly block writes, a four-character pool tag. Open Watcom
+ * cannot restore a caller's setting: these stay as set at the end. */
+#if MSGIRQP_ASM_GNU
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wunused-but-set-variable"
+#pragma GCC diagnostic ignored "-Wmultichar"
+#pragma GCC diagnostic ignored "-Wparentheses"
+#elif defined(__WATCOMC__) && !defined(__cplusplus)
+#pragma disable_message(200)
+#pragma disable_message(202)
+#pragma disable_message(303)
+#elif defined(__WATCOMC__)
+#pragma disable_message(7)
+#pragma disable_message(13)
+#pragma disable_message(14)
+#pragma disable_message(367)
+#pragma disable_message(726)
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -706,6 +748,39 @@ __declspec(dllimport) NTSTATUS __stdcall NtSetInformationThread(HANDLE ThreadHan
  * KeSetSystemAffinityThread. */
 #if defined(MSI4NT_CLASSIC_NT)
 #define MSGIRQP_LEGACY_BIND
+/* The number of processors, a byte the kernel exports. The kits declare it
+ * in three ways: a pointer that is the import slot (Visual C++ with the
+ * kits of NT 4.0 and 2000), an imported pointer although it is a byte
+ * (Open Watcom), and by the system's version (MinGW-w64), where a name
+ * that is not declared dllimport does not link in a driver. */
+#if defined(__GNUC__) && !defined(_MSC_VER)
+extern volatile UCHAR *MsgIrqpProcessorsSlot __asm__("__imp__KeNumberProcessors");
+#define MSGIRQP_PROCESSORS() (*MsgIrqpProcessorsSlot)
+#elif defined(__WATCOMC__)
+#define MSGIRQP_PROCESSORS() (*(volatile UCHAR *)&KeNumberProcessors)
+#else
+#define MSGIRQP_PROCESSORS() ((UCHAR)*KeNumberProcessors)
+#endif
+#endif
+
+/* The current processor's number, a byte of the processor control region.
+ * Open Watcom's ntddk.h reads the region's address from FS:[18h], which in
+ * the kernel is the thread's user-mode block, or 0. */
+#if defined(__WATCOMC__) && defined(MSI4NT_X86)
+static ULONG MsgIrqpKeCpu(VOID)
+{
+    ULONG n;
+
+    __asm {
+        xor eax, eax
+        mov al, byte ptr fs:[51h]
+        mov n, eax
+    }
+    return n;
+}
+#define MSGIRQP_KE_CPU() MsgIrqpKeCpu()
+#else
+#define MSGIRQP_KE_CPU() ((ULONG)KeGetCurrentProcessorNumber())
 #endif
 
 /* The signature: one constant string per image, in read-only data, that
@@ -990,7 +1065,7 @@ static BOOLEAN MsgIrqpCommandBits(const MSGIRQP_IO *Io, USHORT Set, USHORT Clear
  * volatile doubleword moved through a volatile local. The value is then
  * worked on in a register. A host test may supply its own accessors. */
 #if !defined(MSGIRQP_MMIO_READ)
-#if defined(MSI4NT_X86) && defined(_MSC_VER)
+#if MSGIRQP_ASM_INTEL
 static ULONG MsgIrqpMmioRead(volatile ULONG *Register)
 {
     ULONG v;
@@ -1010,6 +1085,19 @@ static VOID MsgIrqpMmioWrite(volatile ULONG *Register, ULONG Value)
         mov eax, Value
         mov dword ptr [ecx], eax
     }
+}
+#elif MSGIRQP_ASM_GNU
+static ULONG MsgIrqpMmioRead(volatile ULONG *Register)
+{
+    ULONG v;
+
+    __asm__ __volatile__("mov %1, %0" : "=r" (v) : "m" (*Register) : "memory");
+    return v;
+}
+
+static VOID MsgIrqpMmioWrite(volatile ULONG *Register, ULONG Value)
+{
+    __asm__ __volatile__("mov %1, %0" : "=m" (*Register) : "r" (Value) : "memory");
 }
 #else
 static ULONG MsgIrqpMmioRead(volatile ULONG *Register)
@@ -2371,18 +2459,30 @@ static ULONG MsgIrqpPicLook(ULONG Eoi, ULONG Seen, BOOLEAN *Armed, ULONG *Snap)
 
 /* A locked compare-exchange with no import: the brake's (record 05) and
  * the event history's flag (record 08). Returns the value it found. */
-#if defined(MSI4NT_X86) && defined(_MSC_VER)
+#if MSGIRQP_ASM_INTEL
 static LONG MsgIrqpCas(volatile LONG *Target, LONG New, LONG Old)
 {
     LONG r;
 
     __asm {
+#if defined(__WATCOMC__)
+        .486                            /* cmpxchg, whatever processor the build names */
+#endif
         mov ecx, Target
         mov edx, New
         mov eax, Old
         lock cmpxchg [ecx], edx
         mov r, eax
     }
+    return r;
+}
+#elif MSGIRQP_ASM_GNU
+static LONG MsgIrqpCas(volatile LONG *Target, LONG New, LONG Old)
+{
+    LONG r;
+
+    __asm__ __volatile__("lock; cmpxchg %2, %1" : "=a" (r), "+m" (*Target)
+                         : "r" (New), "0" (Old) : "memory", "cc");
     return r;
 }
 #elif defined(MSI4NT_HOST_TEST)
@@ -2404,7 +2504,7 @@ static LONG MsgIrqpCas(volatile LONG *Target, LONG New, LONG Old)
  * itself; cmpxchg needs a 486): the event history's flag (record 08),
  * which every build takes, the legacy one on any processor NT runs on.
  * Returns the value it found. */
-#if defined(MSI4NT_X86) && defined(_MSC_VER)
+#if MSGIRQP_ASM_INTEL
 static LONG MsgIrqpXchg(volatile LONG *Target, LONG New)
 {
     LONG r;
@@ -2415,6 +2515,14 @@ static LONG MsgIrqpXchg(volatile LONG *Target, LONG New)
         xchg [ecx], eax
         mov r, eax
     }
+    return r;
+}
+#elif MSGIRQP_ASM_GNU
+static LONG MsgIrqpXchg(volatile LONG *Target, LONG New)
+{
+    LONG r = New;
+
+    __asm__ __volatile__("xchg %0, %1" : "+r" (r), "+m" (*Target) : : "memory");
     return r;
 }
 #elif defined(MSI4NT_HOST_TEST)
@@ -3522,9 +3630,9 @@ typedef struct _MSGIRQP_PUB_SNAP {
     ULONG Flags;                /* MSGIRQP_PUB_INCOMPLETE */
 } MSGIRQP_PUB_SNAP;
 MSI4NT_C_ASSERT(pub_size, sizeof(MSGIRQP_PUB_SNAP) == 200);
-MSI4NT_C_ASSERT(pub_flags, FIELD_OFFSET(MSGIRQP_PUB_SNAP, Flags) == 196);
-MSI4NT_C_ASSERT(pub_name, FIELD_OFFSET(MSGIRQP_PUB_SNAP, DriverName) == 132);
-MSI4NT_C_ASSERT(pub_result, FIELD_OFFSET(MSGIRQP_PUB_SNAP, IsaResult) == 148);
+MSI4NT_C_ASSERT(pub_flags, MSI4NT_OFFSET(MSGIRQP_PUB_SNAP, Flags) == 196);
+MSI4NT_C_ASSERT(pub_name, MSI4NT_OFFSET(MSGIRQP_PUB_SNAP, DriverName) == 132);
+MSI4NT_C_ASSERT(pub_result, MSI4NT_OFFSET(MSGIRQP_PUB_SNAP, IsaResult) == 148);
 
 /* What one call tells the transition (record 07, section 4). The facts
  * of the function's claim "now" are read after the call, under the
@@ -4393,7 +4501,7 @@ static ULONG MsgIrqpIsaWithdraw(MSGIRQP_ISA **Claims, MSGIRQP_ISA_MEMBER **Membe
 /* Part B: the kernel side.                                            */
 /* ------------------------------------------------------------------ */
 
-#if defined(MSI4NT_AMD64)
+#if defined(MSI4NT_AMD64) && !MSGIRQP_ASM_GNU
 void __cpuid(int Info[4], int Leaf);
 unsigned __int64 __readmsr(unsigned long Register);
 #pragma intrinsic(__cpuid)
@@ -4859,12 +4967,20 @@ static VOID MsgIrqpPicReadApic(MSGIRQP_PIC_APIC *A)
  * with the values found. TRUE when every entry holds. */
 static VOID MsgIrqpCli(VOID)
 {
+#if MSGIRQP_ASM_GNU
+    __asm__ __volatile__("cli" : : : "memory");
+#else
     __asm cli
+#endif
 }
 
 static VOID MsgIrqpSti(VOID)
 {
+#if MSGIRQP_ASM_GNU
+    __asm__ __volatile__("sti" : : : "memory");
+#else
     __asm sti
+#endif
 }
 
 static BOOLEAN MsgIrqpPicEnable(ULONG Version)
@@ -5009,6 +5125,32 @@ static ULONG MsgIrqpPortIo(ULONG Address, ULONG Port, ULONG Width, BOOLEAN Read,
 {
     ULONG v = Value;
 
+#if MSGIRQP_ASM_GNU
+    USHORT port = (USHORT)Port;
+
+    __asm__ __volatile__("outl %0, %1" : : "a" (Address), "d" ((USHORT)0xCF8));
+    if (Read) {
+        if (Width == 4) {
+            __asm__ __volatile__("inl %1, %0" : "=a" (v) : "d" (port));
+        } else if (Width == 2) {
+            USHORT w;
+
+            __asm__ __volatile__("inw %1, %0" : "=a" (w) : "d" (port));
+            v = w;
+        } else {
+            UCHAR b;
+
+            __asm__ __volatile__("inb %1, %0" : "=a" (b) : "d" (port));
+            v = b;
+        }
+    } else if (Width == 4) {
+        __asm__ __volatile__("outl %0, %1" : : "a" (v), "d" (port));
+    } else if (Width == 2) {
+        __asm__ __volatile__("outw %0, %1" : : "a" ((USHORT)v), "d" (port));
+    } else {
+        __asm__ __volatile__("outb %0, %1" : : "a" ((UCHAR)v), "d" (port));
+    }
+#else
     __asm {
         mov dx, 0xCF8
         mov eax, Address
@@ -5048,6 +5190,7 @@ static ULONG MsgIrqpPortIo(ULONG Address, ULONG Port, ULONG Width, BOOLEAN Read,
         out dx, al
     done:
     }
+#endif
     return v;
 }
 
@@ -5258,6 +5401,11 @@ static BOOLEAN MsgIrqpHaveCpuid(VOID)
     ULONG before;
     ULONG after;
 
+#if MSGIRQP_ASM_GNU
+    __asm__ __volatile__("pushfl\n\tpopl %0\n\tmovl %0, %1\n\txorl $0x00200000, %1\n\t"
+                         "pushl %1\n\tpopfl\n\tpushfl\n\tpopl %1\n\tpushl %0\n\tpopfl"
+                         : "=&r" (before), "=&r" (after) : : "cc");
+#else
     __asm {
         pushfd
         pop eax
@@ -5272,13 +5420,22 @@ static BOOLEAN MsgIrqpHaveCpuid(VOID)
         mov before, ecx
         mov after, eax
     }
+#endif
     return ((before ^ after) & 0x00200000UL) ? TRUE : FALSE;
 }
+#endif
 
+#if defined(MSI4NT_X86) || MSGIRQP_ASM_GNU
 static VOID MsgIrqpCpuid(ULONG Leaf, ULONG *Eax, ULONG *Edx)
 {
     ULONG a;
     ULONG d;
+#if MSGIRQP_ASM_GNU
+    ULONG b;
+    ULONG c;
+
+    __asm__ __volatile__("cpuid" : "=a" (a), "=b" (b), "=c" (c), "=d" (d) : "0" (Leaf), "2" (0));
+#else
 
     __asm {
         push ebx
@@ -5290,6 +5447,7 @@ static VOID MsgIrqpCpuid(ULONG Leaf, ULONG *Eax, ULONG *Edx)
         mov d, edx
         pop ebx
     }
+#endif
     *Eax = a;
     *Edx = d;
 }
@@ -5299,6 +5457,9 @@ static VOID MsgIrqpReadApicBaseMsr(ULONG *Lo, ULONG *Hi)
     ULONG lo;
     ULONG hi;
 
+#if MSGIRQP_ASM_GNU
+    __asm__ __volatile__("rdmsr" : "=a" (lo), "=d" (hi) : "c" (0x1B));
+#else
     __asm {
         mov ecx, 0x1B
         _emit 0x0F
@@ -5306,6 +5467,7 @@ static VOID MsgIrqpReadApicBaseMsr(ULONG *Lo, ULONG *Hi)
         mov lo, eax
         mov hi, edx
     }
+#endif
     *Lo = lo;
     *Hi = hi;
 }
@@ -5348,6 +5510,17 @@ static BOOLEAN MsgIrqpApicBase(PHYSICAL_ADDRESS *Base)
         return FALSE;
     }
     MsgIrqpReadApicBaseMsr(&lo, &hi);
+#elif MSGIRQP_ASM_GNU
+    ULONG eax;
+    ULONG edx;
+
+    MsgIrqpCpuid(1, &eax, &edx);
+    if ((edx & 0x200UL) == 0) {
+        MSGIRQP_INIT_REASON(MSGIRQP_HAL_PIC);
+        return FALSE;
+    }
+    family = (eax >> 8) & 0xFUL;
+    MsgIrqpReadApicBaseMsr(&lo, &hi);
 #else
     ULONGLONG msr;
     int info[4];
@@ -5381,6 +5554,11 @@ static BOOLEAN MsgIrqpApicBase(PHYSICAL_ADDRESS *Base)
  * nothing is written; the bound is a sanity window, not a structure
  * layout: section 2, step 4). */
 #define MSGIRQP_IDT_WINDOW 0x400
+#if MSGIRQP_ASM_GNU
+#define MSGIRQP_SIDT(t) __asm__ __volatile__("sidt %0" : "=m" (t))
+#elif MSGIRQP_ASM_INTEL
+#define MSGIRQP_SIDT(t) __asm { sidt t }
+#endif
 MSI4NT_C_ASSERT(dispatch_irql, DISPATCH_LEVEL == MSGIRQP_DISPATCH_IRQL);
 #if !defined(MSI4NT_CALLER_AFFINITY)
 #if defined(MSI4NT_X86)
@@ -5392,7 +5570,7 @@ static ULONG MsgIrqpIdtTarget(ULONG Vector)
     PUCHAR gate;
     ULONG limit;
 
-    __asm { sidt idtr }
+    MSGIRQP_SIDT(idtr);
     limit = *(USHORT *)&idtr[0];
     gate = (PUCHAR)(ULONG_PTR)(*(ULONG *)&idtr[2]) + Vector * 8;
     if (Vector * 8 + 7 > limit) {
@@ -5417,7 +5595,7 @@ static ULONG MsgIrqpIdtTarget(ULONG Vector)
  * nothing (the newer kits read it from a processor block whose layout NT
  * 3.1 is not known to share); with more, the kit's inline, as the NT 4.0
  * build read it (design record 15, section 5). */
-#define MSGIRQP_CPU_NOW() (((UCHAR)*KeNumberProcessors == 1) ? 0UL : (ULONG)KeGetCurrentProcessorNumber())
+#define MSGIRQP_CPU_NOW() ((MSGIRQP_PROCESSORS() == 1) ? 0UL : MSGIRQP_KE_CPU())
 #elif MSGIRQP_CLASS4
 /* Class 4: through the resolved routine, which the host answers (record
  * 12, section 3.2; rdc-winwdm's record 0045, section 3.7); wdm.h, all a
@@ -5426,7 +5604,7 @@ static ULONG MsgIrqpIdtTarget(ULONG Vector)
  * whose layout it does not own (design record 14). */
 #define MSGIRQP_CPU_NOW() ((ULONG)(*MsgIrqpG.CpuNumber)())
 #else
-#define MSGIRQP_CPU_NOW() ((ULONG)KeGetCurrentProcessorNumber())
+#define MSGIRQP_CPU_NOW() (MSGIRQP_KE_CPU())
 #endif
 static BOOLEAN MsgIrqpLookHere(MSGIRQP_BOUND *R)
 {
@@ -5520,7 +5698,7 @@ static VOID MsgIrqpBoundWork(MSGIRQP_BOUND *R)
      * kernel mode, so the call is checked as the Zw form's would be. With
      * one processor there is nothing to bind: the thread is on processor 0
      * already, and any other is refused. */
-    if ((UCHAR)*KeNumberProcessors == 1) {
+    if (MSGIRQP_PROCESSORS() == 1) {
         ns = (m == 1) ? STATUS_SUCCESS : STATUS_INVALID_PARAMETER;
     } else {
         ns = NtSetInformationThread(NtCurrentThread(), ThreadAffinityMask, &m, sizeof(KAFFINITY));
@@ -5618,7 +5796,7 @@ static BOOLEAN MsgIrqpIdtConfirms(ULONG Vector, PKINTERRUPT Object, ULONG Cpu)
 
     MsgIrqpG.SetAffinity(((KAFFINITY)1) << Cpu);
     KeRaiseIrql(DISPATCH_LEVEL, &old);
-    __asm { sidt idtr }
+    MSGIRQP_SIDT(idtr);
     limit = *(USHORT *)&idtr[0];
     gate = (PUCHAR)(ULONG_PTR)(*(ULONG *)&idtr[2]) + Vector * 8;
     target = 0;
@@ -5675,7 +5853,7 @@ static ULONG MsgIrqpIdtGate(ULONG Vector, PKINTERRUPT Object, ULONG Cpu)
 #if defined(MSGIRQP_LEGACY_BIND)
 /* Record 01, section 7.5, point 6: the count both kits declare as a
  * pointer to a byte, read through the import slot, at each request. */
-#define MSGIRQP_T_ACTIVE()  MsgIrqpMaskOfCount((ULONG)(UCHAR)*KeNumberProcessors)
+#define MSGIRQP_T_ACTIVE()  MsgIrqpMaskOfCount((ULONG)MSGIRQP_PROCESSORS())
 #elif MSGIRQP_HELPER
 /* Resolved (design record 16, section 3); asked only once the path's other
  * names were found, so never NULL where it is called. */
@@ -6185,11 +6363,15 @@ static ULONG MsgIrqpPicEnd(ULONG Vector, BOOLEAN Write)
     ULONG want;
     ULONG flags;
 
+#if MSGIRQP_ASM_GNU
+    __asm__ __volatile__("pushfl\n\tpopl %0\n\tcli" : "=r" (flags) : : "memory");
+#else
     __asm {
         pushfd
         pop flags
         cli
     }
+#endif
     for (k = 0; k < 8; k++) {
         isr[k] = (k >= ((Vector >> 5) & 7UL)) ? MsgIrqpApicRead(MSGIRQP_APIC_ISR + k * 0x10) : 0;
     }
@@ -6197,10 +6379,14 @@ static ULONG MsgIrqpPicEnd(ULONG Vector, BOOLEAN Write)
     if (Write && want == MSGIRQP_PIC_EOI_WRITE) {
         MSGIRQP_MMIO_WRITE((volatile ULONG *)((PUCHAR)MsgIrqpG.ApicVa + MSGIRQP_APIC_EOI), 0);
     }
+#if MSGIRQP_ASM_GNU
+    __asm__ __volatile__("pushl %0\n\tpopfl" : : "r" (flags) : "memory", "cc");
+#else
     __asm {
         push flags
         popfd
     }
+#endif
     return want;
 }
 
@@ -6270,11 +6456,16 @@ static BOOLEAN __stdcall MsgIrqpPicLookSync(PVOID Context)
 #if defined(MSI4NT_TEST_PIC_NOTE_PORT)
         /* Test builds only: one byte to an emulator's debug port per
          * recovery, for the readings of section 15. */
+#if MSGIRQP_ASM_GNU
+        __asm__ __volatile__("outb %0, %1" : : "a" ((UCHAR)0x52),
+                             "d" ((USHORT)MSI4NT_TEST_PIC_NOTE_PORT));
+#else
         __asm {
             mov dx, MSI4NT_TEST_PIC_NOTE_PORT
             mov al, 52h
             out dx, al
         }
+#endif
 #endif
         (VOID)MsgIrqpPicTrampoline(t->PicObject, t);
     }
@@ -6408,12 +6599,12 @@ typedef VOID (NTAPI *MSGIRQP_DISCONNECT_EX)(MSGIRQP_NATIVE_DISCONNECT *Params);
 
 #if defined(MSI4NT_X86)
 MSI4NT_C_ASSERT(native_entry, sizeof(MSGIRQP_NATIVE_ENTRY) == 0x28);
-MSI4NT_C_ASSERT(native_object, FIELD_OFFSET(MSGIRQP_NATIVE_ENTRY, InterruptObject) == 0x0C);
+MSI4NT_C_ASSERT(native_object, MSI4NT_OFFSET(MSGIRQP_NATIVE_ENTRY, InterruptObject) == 0x0C);
 #else
 MSI4NT_C_ASSERT(native_entry, sizeof(MSGIRQP_NATIVE_ENTRY) == 0x30);
-MSI4NT_C_ASSERT(native_object, FIELD_OFFSET(MSGIRQP_NATIVE_ENTRY, InterruptObject) == 0x10);
+MSI4NT_C_ASSERT(native_object, MSI4NT_OFFSET(MSGIRQP_NATIVE_ENTRY, InterruptObject) == 0x10);
 #endif
-MSI4NT_C_ASSERT(native_entries, FIELD_OFFSET(MSGIRQP_NATIVE_TABLE, MessageInfo) == 8);
+MSI4NT_C_ASSERT(native_entries, MSI4NT_OFFSET(MSGIRQP_NATIVE_TABLE, MessageInfo) == 8);
 #endif
 
 /* --------------------------- the list ----------------------------- */
@@ -6818,7 +7009,7 @@ static VOID MsgIrqpClassicLook(VOID)
     MsgIrqpG.ClassicSet = (MSGIRQP_BUS_AT)MsgIrqpClassicFind(MSGIRQP_MOD_HAL, "HalSetBusDataByOffset");
     MsgIrqpG.ClassicRoute = MsgIrqpClassicRoute((BOOLEAN)(MsgIrqpG.ClassicGet != NULL),
                                                 (BOOLEAN)(MsgIrqpG.ClassicSet != NULL),
-                                                (ULONG)(UCHAR)*KeNumberProcessors);
+                                                (ULONG)MSGIRQP_PROCESSORS());
     MSI4NT_TRACE(("msi4nt: classic: version %s %lu, route %lu\n",
                   MsgIrqpG.ClassicHaveVersion ? "found" : "absent", major, MsgIrqpG.ClassicRoute));
 }
@@ -6907,7 +7098,11 @@ static ULONG MsgIrqpSystem(VOID)
     MsgIrqpG.HelperState = MSGIRQP_HELPER_NOT_NT;
 #endif
 #if defined(MSI4NT_X86)
+#if MSGIRQP_ASM_GNU
+    __asm__ __volatile__("movw %%cs, %0" : "=r" (selector));
+#else
     __asm mov selector, cs
+#endif
 #endif
     if (!MsgIrqpWdm110(platform, selector)) {
         return 0;
@@ -8858,8 +9053,8 @@ typedef struct _MSGIRQP_REQ_HEAD {
     INTERFACE_TYPE InterfaceType;
 } MSGIRQP_REQ_HEAD;
 MSI4NT_C_ASSERT(isa_full_head,
-                FIELD_OFFSET(CM_FULL_RESOURCE_DESCRIPTOR, PartialResourceList) == sizeof(MSGIRQP_FULL_HEAD));
-MSI4NT_C_ASSERT(isa_req_head, FIELD_OFFSET(IO_RESOURCE_REQUIREMENTS_LIST, AlternativeLists) ==
+                MSI4NT_OFFSET(CM_FULL_RESOURCE_DESCRIPTOR, PartialResourceList) == sizeof(MSGIRQP_FULL_HEAD));
+MSI4NT_C_ASSERT(isa_req_head, MSI4NT_OFFSET(IO_RESOURCE_REQUIREMENTS_LIST, AlternativeLists) ==
                               sizeof(MSGIRQP_REQ_HEAD) + 2 * sizeof(ULONG) + 3 * sizeof(ULONG));
 #define MSGIRQP_PCI_CONFIGURATION  4        /* BUS_DATA_TYPE PCIConfiguration */
 #define MSGIRQP_PIRQ_VALID         0xDEF8U  /* IRQ 3-7, 9-12, 14, 15 */
@@ -9049,14 +9244,19 @@ static BOOLEAN MsgIrqpIsaAcpi(MSGIRQP_ISA_PICK *K, MSGIRQP_HIGH *H)
 
 /* ----------------------------- the ELCR --------------------------- */
 
-#if defined(MSI4NT_AMD64)
+#if defined(MSI4NT_AMD64) && !MSGIRQP_ASM_GNU
 unsigned char __inbyte(unsigned short Port);
 #pragma intrinsic(__inbyte)
 #endif
 
 static UCHAR MsgIrqpInByte(USHORT Port)
 {
-#if defined(MSI4NT_X86)
+#if MSGIRQP_ASM_GNU
+    UCHAR v;
+
+    __asm__ __volatile__("inb %1, %0" : "=a" (v) : "d" (Port));
+    return v;
+#elif defined(MSI4NT_X86)
     UCHAR v;
 
     __asm {
@@ -10770,6 +10970,19 @@ ULONG MsgIrqReadHistory(ULONG After, MSGIRQ_EVENT *Events, ULONG MaxEvents, MSGI
 
 #ifdef __cplusplus
 }
+#endif
+
+#if MSGIRQP_ASM_GNU
+#pragma GCC diagnostic pop
+#elif defined(__WATCOMC__) && !defined(__cplusplus)
+/* 202 (an unused routine) is reported at the end of the file: left off. */
+#pragma enable_message(200)
+#pragma enable_message(303)
+#elif defined(__WATCOMC__)
+#pragma enable_message(7)
+#pragma enable_message(13)
+#pragma enable_message(367)
+#pragma enable_message(726)
 #endif
 
 #endif /* MSI4NT_IMPLEMENTATION */

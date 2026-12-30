@@ -55,6 +55,8 @@ class ReleaseChecks(unittest.TestCase):
         verify_tree = verifier["verify_tree"]
         build_zip = verifier["build_zip"]
         git = verifier["git"]
+        # The date of the readme.txt, which is the tag's own
+        day = verify_tree()[1].date().isoformat().encode("ascii")
 
         def tag_date(timestamp):
             def git_with_tag_date(*args, **kwargs):
@@ -64,13 +66,13 @@ class ReleaseChecks(unittest.TestCase):
 
             return patch.dict(verify_tree.__globals__, git=git_with_tag_date)
 
-        with tag_date(b"2026-12-11T22:30:00+00:00"):
+        with tag_date(day + b"T22:30:00+00:00"):
             _, released, tree, _ = verify_tree()
             utc_archive = build_zip(tree, released)
-        with tag_date(b"2026-12-11T22:30:00Z"):
+        with tag_date(day + b"T22:30:00Z"):
             _, released, tree, _ = verify_tree()
             self.assertEqual(build_zip(tree, released), utc_archive)
-        with tag_date(b"2026-12-11T22:30:00"):
+        with tag_date(day + b"T22:30:00"):
             _, released, tree, _ = verify_tree()
             with self.assertRaisesRegex(ValueError, "timestamp must include a UTC offset"):
                 build_zip(tree, released)
