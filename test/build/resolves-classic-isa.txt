@@ -13,6 +13,7 @@ ntoskrnl.exe!PsInitialSystemProcess
 ntoskrnl.exe!ZwClose
 ntoskrnl.exe!ZwCreateKey
 ntoskrnl.exe!ZwEnumerateKey
+ntoskrnl.exe!ZwEnumerateValueKey
 ntoskrnl.exe!ZwOpenKey
 ntoskrnl.exe!ZwQueryValueKey
 ntoskrnl.exe!ZwSetValueKey

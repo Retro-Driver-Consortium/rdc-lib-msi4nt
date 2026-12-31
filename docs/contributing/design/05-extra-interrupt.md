@@ -167,7 +167,37 @@ Statuses:
    `\Device` for the lifetime of the claim. The name contains the PCI
    location and a rotating suffix. The suffix gives consecutive claims
    different report scopes and advances on a name collision.
-5. For each remaining candidate, in order:
+5. **Look at the resource map** (since 1.1.2; NT 3.1 to 4.0 only, x86):
+   `IoReportResourceUsage` writes a resource-conflict error (event 24)
+   with the driver's name to the System log for every taken line it is
+   asked for, and has no way to ask quietly. So before the first report
+   the library reads the `.Translated` lists under
+   `HKLM\HARDWARE\RESOURCEMAP\<class>\<driver>`. A candidate is **passed
+   over**, with the reason `CONFLICT`, when a list names an interrupt with
+   its translated vector and IRQL on a processor of its affinity: the
+   claim's own report is exclusive, so the reporter would refuse it. The
+   look only passes lines over. It never allows one: a line that is not
+   listed is reported and listened to as below.
+   - The claims this copy of the library holds for other devices count as
+     taken, without the map. The driver's own key is left out otherwise; the
+     reporter judges that. So are entries under `Internal`.
+   - A list that is cut short, or a value that is of another type, longer
+     than 16 KB or unreadable, names nothing. Without `ZwEnumerateValueKey`,
+     or pool for the reading, nothing is looked at.
+   - **A second round.** When no other candidate passes, the ones passed
+     over are reported after all, so a list that is out of date costs a
+     log entry and not the interrupt.
+   - An entry in the log is therefore still possible in that second round,
+     and when another driver takes the line between the look and the
+     report.
+   - The upper pool (section 2.9) does not look.
+
+   The kernel's version decides, not the reporter found: a WDM layer on
+   NT 3.1 to 4.0 may answer `IoReportResourceForDetection` and pass the
+   report on to the old routine. Windows 2000 and later have that routine
+   themselves, and it writes no such entry; nothing is looked at there.
+
+   Then for each remaining candidate, in order:
    1. Take its translation from step 2 (candidates rejected there are
       skipped).
    2. **Report** it with `IoReportResourceForDetection(DriverObject,
@@ -285,7 +315,8 @@ client's log. The sources:
   `halmacpi`, measured 2026-11-10, which are not ISA inputs), and so is
   a requirement for any interrupt (0-FFh, as several devices' possible
   configurations have), which names no input. The resource map
-  (`HKLM\HARDWARE\RESOURCEMAP`) is not read: what it lists was reported
+  (`HKLM\HARDWARE\RESOURCEMAP`) is no such source (section 2.2, step 5,
+  looks at it on NT 3.1 to 4.0 for another purpose): what it lists was reported
   to the arbiter, whose conflict covers it, and it keeps a withdrawn
   detection claim's IRQ listed (measured 2026-11-10: after a release,
   the claim's IRQ 3 stayed there under InterfaceType `Isa`, which would
@@ -413,7 +444,8 @@ and driven later; sections 2.7 and 4 say what that does.
   one CPU, the WDM sample worker claimed ISA IRQ 3 for plain
   `msgping`. It reported `release OK`. With `/own` the sample used
   the device's line. Each run delivered 1,000 of 1,000 messages and
-  printed `RESULT PASS`. The classic NT 3.5 ISA route remains unread.
+  printed `RESULT PASS`. The classic NT 3.5 ISA
+  route was read for 1.1.2 and passed ([results](../../RESULTS.md#version-112)).
   [Sample regression on NT](../../RESULTS.md#9x-compatible-sample-regression-on-nt)
 - **Quarantine**: `MsgIrqDisconnect(MSGIRQ_DISCONNECT_QUARANTINE)` on a
   connection that uses a claim makes the claim KEPT, with its vector

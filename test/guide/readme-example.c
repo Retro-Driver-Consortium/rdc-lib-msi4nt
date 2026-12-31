@@ -28,6 +28,7 @@ static PDRIVER_OBJECT MyDriver;
 
 NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
+    UNREFERENCED_PARAMETER(RegistryPath);
     MyDriver = DriverObject;
     (VOID)MsgIrqInitializeForDriver(NULL, DriverObject);
     /* your dispatch routines; DriverUnload calls MsgIrqUninitialize() last */
@@ -53,11 +54,14 @@ static VOID MyMaskCauses(MY_DEVICE *x)
 /* guide-begin readme-connect */
 static BOOLEAN __stdcall MyMessageIsr(PKINTERRUPT Interrupt, PVOID Context, ULONG MessageID)
 {
+    UNREFERENCED_PARAMETER(Interrupt);
+    UNREFERENCED_PARAMETER(MessageID);
     return MyTakeInterrupt((MY_DEVICE *)Context);
 }
 
 static BOOLEAN NTAPI MyLineIsr(PKINTERRUPT Interrupt, PVOID Context)
 {
+    UNREFERENCED_PARAMETER(Interrupt);
     return MyTakeInterrupt((MY_DEVICE *)Context);
 }
 

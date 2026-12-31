@@ -5305,6 +5305,217 @@ static void TestIsaLifecycle(void)
     CHECK(TestIsa.Claims == claim && TestIsa.Members == &TestIsa.Member);
 }
 
+/* ------------------------------------------------------------------ */
+/* After a resume, or with another device in the place (1.1.2). The     */
+/* tests run against 1.1.1 too, whose target cannot hold what connect   */
+/* found: there they fail, which is their proof.                        */
+/* ------------------------------------------------------------------ */
+#if MSI4NT_VERSION_NUM >= 10102
+static void Record(SIM *s, MSGIRQP_TARGET *t)
+{
+    MSGIRQP_IO io = SimIo(s);
+    MSGIRQP_CAPS caps;
+
+    CHECK(MsgIrqpWalk(&io, &caps) == MSGIRQ_STATUS_OK);
+    t->Id = caps.Id;
+    t->Other = (t->Type == MSGIRQ_MESSAGE_MSIX) ? caps.MsiOffset : caps.MsixOffset;
+    if (t->Type == MSGIRQ_MESSAGE_MSIX) {
+        CHECK(MsgIrqpTableAt(&io, t->Cap, t->Control, 0xFFFFFFFFUL, &t->TableLow, &t->TableHigh) == MSGIRQ_STATUS_OK);
+    }
+}
+#else
+#define Record(s, t) ((void)0)
+#endif
+
+static void ConnectedSim(SIM *s, MSGIRQP_TARGET *t, ULONG type)
+{
+    MSGIRQP_IO io = SimIo(s);
+
+    SimInit(s, 0, 1, 1);
+    Put32(s, 0x10, 0xFEB00000UL, 0xFFFFF000UL);
+    ArmTarget(s, t, type);
+    t->IntdCapable = TRUE;
+    if (type == MSGIRQ_MESSAGE_MSIX) {
+        t->Table = s->table;
+        t->TableEntries = 8;
+    }
+    Record(s, t);
+    CHECK(MsgIrqpArm(&io, t, MsgIrqpAddress(1), 0x61) == MSGIRQ_STATUS_OK);
+    s->nlog = 0;
+    MmioReads = MmioWrites = 0;
+}
+
+static void TestResume(void)
+{
+    SIM s;
+    SIM before;
+    MSGIRQP_IO io = SimIo(&s);
+    MSGIRQP_TARGET t;
+    ULONG type;
+    int i;
+
+    /* The table's BAR has another address: the old mapping is touched by
+     * neither the arm nor the disarm, and the disarm still disables. */
+    ConnectedSim(&s, &t, MSGIRQ_MESSAGE_MSIX);
+    Put32(&s, 0x10, 0xFEA00000UL, 0xFFFFF000UL);
+    CHECK(MsgIrqpArm(&io, &t, MsgIrqpAddress(1), 0x61) == MSGIRQP_STATUS_UNREACHED);
+    CHECK(s.nlog == 0 && MmioReads == 0 && MmioWrites == 0);
+    CHECK(MsgIrqpDisarm(&io, &t) && (Get16(&s, 0x72) & 0x8000) == 0);
+    CHECK(MmioReads == 0 && MmioWrites == 0);
+    /* The table elsewhere in the same BAR, and the BAR unassigned. */
+    ConnectedSim(&s, &t, MSGIRQ_MESSAGE_MSIX);
+    Put32(&s, 0x74, 0x4000, 0);
+    CHECK(MsgIrqpArm(&io, &t, MsgIrqpAddress(1), 0x61) == MSGIRQP_STATUS_UNREACHED && MmioWrites == 0);
+    ConnectedSim(&s, &t, MSGIRQ_MESSAGE_MSIX);
+    Put32(&s, 0x10, 0, 0xFFFFF000UL);
+    CHECK(MsgIrqpArm(&io, &t, MsgIrqpAddress(1), 0x61) == MSGIRQP_STATUS_UNREACHED && MmioWrites == 0);
+    /* Another table size: not the table that is mapped. */
+    ConnectedSim(&s, &t, MSGIRQ_MESSAGE_MSIX);
+    Put16(&s, 0x72, 3, 0xC000);
+    CHECK(MsgIrqpArm(&io, &t, MsgIrqpAddress(1), 0x61) != MSGIRQ_STATUS_OK && MmioWrites == 0);
+    /* Unmoved: armed again as before. */
+    ConnectedSim(&s, &t, MSGIRQ_MESSAGE_MSIX);
+    Put16(&s, 0x72, 7, 0xC000);
+    s.table[3] = 1;
+    CHECK(MsgIrqpArm(&io, &t, MsgIrqpAddress(1), 0x61) == MSGIRQ_STATUS_OK && s.table[3] == 0);
+
+    for (type = MSGIRQ_MESSAGE_MSI; type <= MSGIRQ_MESSAGE_MSIX; type++) {
+        ULONG used = (type == MSGIRQ_MESSAGE_MSIX) ? 0x72UL : 0x52UL;
+        USHORT on = (USHORT)((type == MSGIRQ_MESSAGE_MSIX) ? 0x8000 : 0x0001);
+
+        /* Another device of the same layout in the place, in use by its
+         * driver: neither armed nor disarmed, no byte of it changed. */
+        ConnectedSim(&s, &t, type);
+        Put16(&s, 0x02, 0x22B8, 0);
+        before = s;
+        CHECK(MsgIrqpArm(&io, &t, MsgIrqpAddress(1), 0x61) == MSGIRQP_STATUS_UNREACHED);
+        CHECK(!MsgIrqpDisarm(&io, &t));
+        CHECK(MsgIrqpTeardown(&io, &t, 0, CountPause) == MSGIRQP_OFF_NONE);
+        CHECK(MsgIrqpReArmRefuse(&io, &t) == MSGIRQ_STATUS_CONFIG_ACCESS);
+        CHECK(s.nlog == 0 && memcmp(s.cfg, before.cfg, sizeof(s.cfg)) == 0 && MmioWrites == 0);
+        /* Its MSI and MSI-X off: no message can come from the place, so the
+         * disconnect ends, still without a write. */
+        Put16(&s, used, (USHORT)(Get16(&s, used) & ~on), 0xFFFF);
+        before = s;
+        CHECK(MsgIrqpTeardown(&io, &t, 0, CountPause) == MSGIRQP_OFF_DISABLED);
+        CHECK(s.nlog == 0 && memcmp(s.cfg, before.cfg, sizeof(s.cfg)) == 0 && MmioWrites == 0);
+
+        /* The other mechanism enabled by firmware: off after the arm. */
+        ConnectedSim(&s, &t, type);
+        if (type == MSGIRQ_MESSAGE_MSIX) {
+            Put16(&s, 0x52, 0x0001, 0x0071);
+        } else {
+            Put16(&s, 0x72, 0x8007, 0xC000);
+        }
+        CHECK(MsgIrqpArm(&io, &t, MsgIrqpAddress(1), 0x61) == MSGIRQ_STATUS_OK);
+        CHECK((Get16(&s, 0x52) & 1) + ((Get16(&s, 0x72) & 0x8000) ? 1 : 0) == 1 && (Get16(&s, used) & on) != 0);
+        /* and off after a disable that no arm came before: left on, the
+         * function would raise no line interrupt */
+        ConnectedSim(&s, &t, type);
+        Put16(&s, 0x52, 0x0001, 0x0071);
+        Put16(&s, 0x72, 0x8007, 0xC000);
+        CHECK(MsgIrqpTeardown(&io, &t, 0, CountPause) == MSGIRQP_OFF_DISABLED);
+        CHECK((Get16(&s, 0x52) & 1) == 0 && (Get16(&s, 0x72) & 0x8000) == 0);
+        ConnectedSim(&s, &t, type);
+        Put16(&s, 0x52, 0x0001, 0x0071);
+        Put16(&s, 0x72, 0x8007, 0xC000);
+        CHECK(MsgIrqpReArmRefuse(&io, &t) == MSGIRQ_STATUS_HAL_UNSUPPORTED);
+        CHECK((Get16(&s, 0x52) & 1) == 0 && (Get16(&s, 0x72) & 0x8000) == 0);
+
+        /* The same IDs with other capabilities at the two places (another
+         * revision of the card): no register of them is written. */
+        for (i = 0; i < 2; i++) {
+            ConnectedSim(&s, &t, type);
+            s.cfg[i ? 0x50 : 0x70] = 0x09;           /* vendor-specific */
+            Put16(&s, i ? 0x52 : 0x72, 0x8001, 0xFFFF);
+            before = s;
+            CHECK(MsgIrqpArm(&io, &t, MsgIrqpAddress(1), 0x61) == MSGIRQP_STATUS_UNREACHED);
+            (void)MsgIrqpDisarm(&io, &t);
+            CHECK(s.nlog == 0 && memcmp(s.cfg, before.cfg, sizeof(s.cfg)) == 0 && MmioWrites == 0);
+        }
+    }
+    /* One that will not go off: not armed. */
+    ConnectedSim(&s, &t, MSGIRQ_MESSAGE_MSI);
+    Put16(&s, 0x72, 0x8007, 0);
+    CHECK(MsgIrqpArm(&io, &t, MsgIrqpAddress(1), 0x61) == MSGIRQ_STATUS_CONFIG_ACCESS);
+    CHECK(!MsgIrqpDisarm(&io, &t));
+}
+
+#if MSI4NT_VERSION_NUM >= 10102
+#define ANY 0xFFFFFFFFUL          /* no limit */
+static ULONG At(ULONG tbl, ULONG bar, ULONG hi, USHORT ctl, ULONG max, ULONG *lo, ULONG *up)
+{
+    SIM s;
+    MSGIRQP_IO io = SimIo(&s);
+
+    SimInit(&s, 0, 1, 1);
+    Put32(&s, 0x74, tbl, 0);
+    Put32(&s, 0x10 + (tbl & 7) * 4, bar, 0);
+    if ((tbl & 7) < 5) {
+        Put32(&s, 0x14 + (tbl & 7) * 4, hi, 0);
+    }
+    *lo = *up = 0x55555555UL;
+    return MsgIrqpTableAt(&io, 0x70, ctl, max, lo, up);
+}
+
+/* The table's address: 1.1.1 has it inside the mapping routine, without
+ * the carry and the end check, so there is nothing to run there. */
+static void TestTableAt(void)
+{
+    ULONG lo, up;
+
+    CHECK(At(0x2000, 0xFEB00000UL, 0, 7, 0, &lo, &up) == MSGIRQ_STATUS_OK && lo == 0xFEB02000UL && up == 0);
+    CHECK(At(0x3002, 0xFEB00008UL, 9, 7, ANY, &lo, &up) == MSGIRQ_STATUS_OK && lo == 0xFEB03000UL && up == 0);
+    /* 64-bit: the offset carries into the high half */
+    CHECK(At(0x20000000UL, 0xF0000004UL, 1, 7, ANY, &lo, &up) == MSGIRQ_STATUS_OK &&
+          lo == 0x10000000UL && up == 2);
+    CHECK(At(0x20000000UL, 0xF0000004UL, 0, 7, ANY, &lo, &up) == MSGIRQ_STATUS_OK &&
+          lo == 0x10000000UL && up == 1);
+    CHECK(At(0x20000000UL, 0xF0000004UL, 0, 7, 0, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    CHECK(At(0x2000, 0x00000004UL, 1, 7, ANY, &lo, &up) == MSGIRQ_STATUS_OK && lo == 0x2000 && up == 1);
+    CHECK(At(0x2000, 0x00000004UL, 1, 7, 0, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    /* 32-bit: past 4 GB, by the offset or by the size, is no address */
+    CHECK(At(0x20000000UL, 0xF0000000UL, 0, 7, ANY, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    CHECK(At(0xFF80, 0xFFFF0000UL, 0, 7, 0, &lo, &up) == MSGIRQ_STATUS_OK && lo == 0xFFFFFF80UL);
+    CHECK(At(0xFF80, 0xFFFF0000UL, 0, 8, ANY, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    CHECK(At(0xFF80, 0xFFFF0004UL, 0, 8, ANY, &lo, &up) == MSGIRQ_STATUS_OK && lo == 0xFFFFFF80UL && up == 0);
+    CHECK(At(0xFF80, 0xFFFF0004UL, 0, 8, 0, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    /* the system's own limit: for the first byte and for the last */
+    CHECK(At(0x2000, 0x01100004UL, 0x60, 7, 0x7F, &lo, &up) == MSGIRQ_STATUS_OK && lo == 0x01102000UL && up == 0x60);
+    CHECK(At(0x2000, 0x01100004UL, 0x60, 7, 0x60, &lo, &up) == MSGIRQ_STATUS_OK);
+    CHECK(At(0x2000, 0x01100004UL, 0x60, 7, 0x3F, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    CHECK(At(0xFF80, 0xFFFF0004UL, 0x3F, 7, 0x3F, &lo, &up) == MSGIRQ_STATUS_OK && up == 0x3F);
+    CHECK(At(0xFF80, 0xFFFF0004UL, 0x3F, 8, 0x3F, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    /* past the end of a 64-bit address: not back at 0 */
+    CHECK(At(0x20000000UL, 0xF0000004UL, ANY, 7, ANY, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    CHECK(At(0xFF80, 0xFFFF0004UL, ANY, 8, ANY, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    /* no BAR, an I/O BAR, a 64-bit BAR in the last place, unassigned */
+    CHECK(At(0x2006, 0, 0, 7, ANY, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    CHECK(At(0x2001, 0xE001, 0, 7, ANY, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    CHECK(At(0x2005, 0xFEB00004UL, 0, 7, ANY, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+    CHECK(At(0x2000, 0, 0, 7, ANY, &lo, &up) == MSGIRQ_STATUS_NO_MSI_CAP);
+}
+
+#if defined(MSGIRQP_PHYS_BITS_PAE)
+/* How much of an address's upper half an x86 system can map. */
+static void TestHighMax(void)
+{
+    CHECK(MsgIrqpHighMax(FALSE, 0x80000008UL, 0x3027) == 0);
+    CHECK(MsgIrqpHighMax(TRUE, 0x80000008UL, 0x3024) == 0x0F);          /* 36 bits */
+    CHECK(MsgIrqpHighMax(TRUE, 0x80000008UL, 0x3027) == 0x7F);          /* 39 */
+    CHECK(MsgIrqpHighMax(TRUE, 0x8000001EUL, 0x3030) == 0xFFFF);        /* 48 */
+    CHECK(MsgIrqpHighMax(TRUE, 0x80000008UL, 0x3034) == 0xFFFFF);       /* 52, and never more */
+    CHECK(MsgIrqpHighMax(TRUE, 0x80000008UL, 0x30FF) == 0xFFFFF);
+    CHECK(MsgIrqpHighMax(TRUE, 0x80000008UL, 0x2020) == 0);             /* 32 */
+    CHECK(MsgIrqpHighMax(TRUE, 0x80000008UL, 0) == 0);
+    /* no such leaf: an older processor answers with another leaf's data */
+    CHECK(MsgIrqpHighMax(TRUE, 0x80000004UL, 0) == 0x0F);
+    CHECK(MsgIrqpHighMax(TRUE, 2, 0x3034) == 0x0F);
+    CHECK(MsgIrqpHighMax(TRUE, 0xFFFFFFFFUL, 0x3034) == 0x0F);
+}
+#endif
+#endif
+
 int main(void)
 {
     TestPnpRequest();
@@ -5341,6 +5552,13 @@ int main(void)
     TestPools();
     TestPub();
     TestHistory();
+    TestResume();
+#if MSI4NT_VERSION_NUM >= 10102
+    TestTableAt();
+#endif
+#if defined(MSGIRQP_PHYS_BITS_PAE)
+    TestHighMax();
+#endif
     TestPower();
     TestAbsentOnly();
     TestPic();

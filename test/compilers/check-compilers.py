@@ -7,13 +7,16 @@ and as C++ and linked, its imports held to test/build's lists and its image
 checked (headers, relocations, checksum, sections, signature); the refusals;
 the binary layout (layout.c) and the routines with inline assembly
 (primitives.c, run by primload.c) compared with Visual C++; the host tests.
+With MinGW-w64 also the standards: the header in every configuration and
+the examples as C89, C99, C11, C17, C++11, C++17, C++20 and C++23, with
+-Wall -Wextra and every warning an error.
 
   check-compilers.py [--tools vc6,watcom,mingw,mingw-rtd,wdk64,mingw64]
                      [--tree DIR] [--out DIR] [--jobs N] [--what LIST]
 
 --tree names another tree whose src folder is built, for trying a change to
 the header or the sample; the tests are always this tree's.
---what: any of configs,refusals,sample,example,layout,primitives,host
+--what: any of configs,standards,refusals,sample,example,layout,primitives,host
 (default: all).
 sample builds the sample driver, WDM and on x86 classic, and starts nothing;
 example builds the README's example and compares the README with it.
@@ -251,9 +254,9 @@ class Mingw(Tool):
             raise SystemExit(r[1])
     def gcc(self, args):
         return run(MINGW + [self.triple + '-gcc'] + args)
-    def compile(self, src, obj, defs, cpp=False, inc=()):
+    def compile(self, src, obj, defs, cpp=False, inc=(), more=()):
         c = ['-D__INTRINSIC_DEFINED_InterlockedBitTestAnd' + x for x in ('Set', 'Reset')]   # the kit defines them twice
-        return self.gcc(['-c'] + self.cf + (c if cpp else []) + ['-D' + d for d in self.defines(defs)] + (['-x', 'c++'] if cpp else ['-x', 'c']) +
+        return self.gcc(['-c'] + self.cf + list(more) + (c if cpp else []) + ['-D' + d for d in self.defines(defs)] + (['-x', 'c++'] if cpp else ['-x', 'c']) +
                         ['-I' + unix(i) for i in inc] + self.sys + [unix(src), '-o', unix(obj)])
     def libraries(self, obj):
         """With -mrtd GCC writes a stdcall name without its @n, which the
@@ -300,6 +303,15 @@ class Mingw(Tool):
 HAL = set('''KeGetCurrentIrql KeRaiseIrql KeLowerIrql KfRaiseIrql KfLowerIrql KfAcquireSpinLock KfReleaseSpinLock
     KeAcquireSpinLock KeReleaseSpinLock KeStallExecutionProcessor KeQueryPerformanceCounter HalGetInterruptVector
     READ_PORT_UCHAR WRITE_PORT_UCHAR READ_PORT_ULONG WRITE_PORT_ULONG HalTranslateBusAddress HalGetBusData HalGetBusDataByOffset HalSetBusDataByOffset HalAssignSlotResources'''.split())
+
+STANDARDS = ('gnu89', 'gnu99', 'gnu11', 'gnu17', 'gnu++11', 'gnu++17', 'gnu++20', 'gnu++23')
+# the examples a driver author reads, their macros, their own folder, x86 only
+EXAMPLES = [
+    ('readme-example', 'test/guide/readme-example.c', 'MSI4NT_NO_PUBLISH', '', False),
+    ('msgguide', 'src/samples/guide/msgguide.c', '', 'src/samples/guide', False),
+    ('msgsmpl', 'src/samples/platform/msgsmpl.c', '', 'src/samples/platform/wdm', False),
+    ('msgsmpl classic', 'src/samples/platform/msgsmpl.c', 'MSGSMPL_CLASSIC_NT', '', True),
+]
 
 def finish(path):
     """What ld leaves out of a driver: no DLL flag, the checksum."""
@@ -401,7 +413,7 @@ def main():
     a.add_argument('--tree', default=ROOT)
     a.add_argument('--out', default=os.path.join(ROOT, 'out', 'compilers'))
     a.add_argument('--jobs', type=int, default=4)
-    groups = 'configs,refusals,sample,example,layout,primitives,host'
+    groups = 'configs,standards,refusals,sample,example,layout,primitives,host'
     a.add_argument('--what', default=groups)
     a = a.parse_args()
     a.tree, a.out = os.path.abspath(a.tree), os.path.abspath(a.out)
@@ -445,6 +457,18 @@ def main():
         if warn:
             b.append('%d warnings: %s' % (warn, text))
         return t, n, '; '.join(b) if b else line, not b
+    def standard(t, name, src, defs, own, k):
+        """One source in every language standard, every warning an error.
+        The examples share headers whose functions none uses all of: that
+        one warning is off for them."""
+        o, bad = os.path.join(folder(t), 'std%d.obj' % k), []
+        for s in STANDARDS:
+            more = ['-std=' + s, '-Wextra', '-Werror'] + (['-Wno-unused-function'] if own is not None else [])
+            c, text = t.compile(os.path.join(a.tree if src.startswith('src/') else ROOT, src), o, defs, '++' in s,
+                                inc + ([common, os.path.join(a.tree, own)] if own else [common] if own is not None else []), more)
+            if c or WARN.search(text):
+                bad.append('%s: %s' % (s, first(text)))
+        return t, 'standards ' + name, '; '.join(bad) if bad else '%s without a warning' % ', '.join(STANDARDS), not bad
     def sample(t, classic):
         n = 'classic' if classic else 'wdm'
         o, s = os.path.join(folder(t), 'sample-%s.obj' % n), os.path.join(folder(t), 'sample-%s.sys' % n)
@@ -488,6 +512,11 @@ def main():
             if 'configs' in what:
                 for cfg in (AMD64 if t.amd64 else X86):
                     jobs += [pool.submit(config, t, cfg, False), pool.submit(config, t, cfg, True)]
+            if 'standards' in what and isinstance(t, Mingw):
+                l = [(n + (' declarations' if d else ''), os.path.join('test', 'build', 'configs.c'), m + d, None)
+                     for n, m, i in (AMD64 if t.amd64 else X86) for d in ('', ' CONFIGS_DECLARATIONS_ONLY')]
+                l += [(n, s, m, own) for n, s, m, own, x86 in EXAMPLES if not (x86 and t.amd64)]
+                jobs += [pool.submit(standard, t, *x, k) for k, x in enumerate(l)]
             if 'sample' in what:
                 jobs += [pool.submit(sample, t, k) for k in ((False,) if t.amd64 else (False, True))]
             if 'example' in what:

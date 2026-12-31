@@ -1,5 +1,54 @@
 # Release history
 
+## 1.1.2
+
+Corrects faults that can appear after sleep, or when a card is exchanged:
+
+- An MSI-X table that has moved to another address is found again.
+- Another card in the device's place is left alone.
+- MSI and MSI-X are never on together, and a disconnect switches off both.
+- With a PIC-mode HAL, a local APIC that firmware left off or changed is no
+  longer taken for working.
+
+It also corrects the address of an MSI-X table near or above 4 GB, and the
+reading of a connect request with an unknown version. An MSI-X table or
+ACPI table at an address that Windows cannot map is now refused; before,
+other memory was mapped in its place. The limits are:
+
+- 32-bit Windows without PAE: 4 GB;
+- Windows 2000 with PAE: 64 GB;
+- XP and Server 2003 with PAE: 256 GB. Recent PCs do place USB controllers
+  higher;
+- XP x64 and Server 2003 x64: 1 TB.
+
+The interface has not changed. Rebuild your driver with the new header to
+get the corrections. Four results are new in rare cases:
+
+- `MsgIrqConnect` returns `NO_MSI_CAP` for an MSI-X table that Windows
+  cannot map. A driver that gives the library its own `Resolve`
+  gets it for every table above 4 GB, unless its `Resolve` finds
+  `MmGetPhysicalAddress`.
+- `MsgIrqDisconnect` returns `CONFIG_ACCESS` when MSI or MSI-X, whichever
+  the connection does not use, is on and cannot be switched off.
+- `MsgIrqReArm` returns `HAL_UNSUPPORTED` in PIC mode when the local APIC is
+  off or has changed.
+- An ISA claim returns `NO_MEMORY` when the ACPI tables can only be found
+  at an address that Windows cannot map.
+
+On NT 3.1 to 4.0 an automatic ISA interrupt no longer leaves
+resource-conflict errors in the System log for IRQs that other drivers hold,
+such as the floppy drive's. An error can still appear when no other IRQ is
+left.
+
+With MinGW-w64 the header now compiles without warnings in a driver written
+in C++20 or C++23.
+
+The sample `msginfo` now unloads its driver after each run on every Windows;
+on XP it stayed loaded until the restart.
+
+The package holds the library and the rebuilt
+[MSI4NT Monitor demo](../docs/using/msi4nt-monitor.md), as 1.1.1 did.
+
 ## 1.1.1
 
 The header now builds with Open Watcom 2 and MinGW-w64 (GCC 13, x86 and

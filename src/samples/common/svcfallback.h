@@ -68,7 +68,7 @@ typedef struct _SF_WORK_ITEM {
 } SF_WORK_ITEM;
 static PIO_WORKITEM NTAPI SfWorkAllocate(PDEVICE_OBJECT Device)
 {
-    SF_WORK_ITEM *w = (SF_WORK_ITEM *)ExAllocatePoolWithTag(NonPagedPool, sizeof(*w), 'wFSm');
+    SF_WORK_ITEM *w = (SF_WORK_ITEM *)ExAllocatePoolWithTag(NonPagedPool, sizeof(*w), 0x7746536DUL);   /* 'wFSm' */
     if (w != NULL)
         w->Device = Device;
     return (PIO_WORKITEM)w;

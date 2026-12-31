@@ -73,9 +73,24 @@ goto :eof
 :nolock
 echo M4N guard: a second md of the lock directory succeeded >> %O%
 goto :eof
+rem The disk of %O% can be away for a moment while Windows still finds its
+rem devices ("The system cannot find the path specified" on the screen, and
+rem the line was lost): each write is tried for up to a minute.
 :r
-echo == %* >> %O%
+set N=0
+:r1
+echo == %* >> %O% && goto r2
+set /a N=N+1
+if %N%==30 goto r2
+ping -n 3 127.0.0.1 > nul
+goto r1
+:r2
 %* > c:\m4n\t-%ID%.txt 2>&1
 echo rc=%errorlevel% >> c:\m4n\t-%ID%.txt
-type c:\m4n\t-%ID%.txt >> %O%
-goto :eof
+set N=0
+:r3
+type c:\m4n\t-%ID%.txt >> %O% && goto :eof
+set /a N=N+1
+if %N%==30 goto :eof
+ping -n 3 127.0.0.1 > nul
+goto r3

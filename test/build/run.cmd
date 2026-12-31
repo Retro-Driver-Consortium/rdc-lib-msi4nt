@@ -177,6 +177,8 @@ call :one testidt "/DMSI4NT_TEST_BUILD /DMSI4NT_TEST_IDT_REJECT=1" default || ex
 call :both testidthosted "/DMSI4NT_LOADS_ON_9X /DMSI4NT_NO_NATIVE /DMSI4NT_TEST_BUILD /DMSI4NT_TEST_IDT_REJECT=1" hosted || exit /b 1
 call :both testidpic "/DMSI4NT_LOADS_ON_9X /DMSI4NT_NO_NATIVE /DMSI4NT_PIC_MODE /DMSI4NT_TEST_BUILD /DMSI4NT_TEST_IDT_REJECT=1" hosted || exit /b 1
 call :nocompile idtalone "/DMSI4NT_TEST_IDT_REJECT=1" || exit /b 1
+rem whole public calls, in a program with these kits
+call "%HERE%..\host\calls.cmd" || exit /b 1
 echo run.cmd: x86 configurations done in %OUT%: %IMAGES% images, %DECLARATIONS% declaration checks, %REFUSALS% refusal checks
 endlocal
 if /i "%ARCH%"=="x86" exit /b 0

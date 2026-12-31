@@ -46,6 +46,128 @@ test](contributing/build-and-test.md), "Phase 8's rows".
   ceiling is set (record 02, section 2.2), and with Phase 9 dropped no
   board figures are planned.
 
+## Version 1.1.2
+
+**2026-12-31, QEMU.** The rows of the first table ran with two states of
+the header before the final one. What came after them is the look at the
+resource map before an ISA claim, which only NT 3.1 to 4.0 make. On x64
+the final header gives the same drivers, all 34 of them but for time
+stamps, so those rows stand for it. The rows under
+[The System log](#the-system-log-in-112) and the MSI4NT Monitor rows ran
+with the final header but for the wording of its counters, which was
+changed for C++20 afterwards; the drivers made from it are the same (see
+"C++20" below). Every row ended with exit code 0 unless a line
+below says otherwise: it matched its expected file, or, where
+none exists, every command gave the result named here. "Soak" is
+`msgsoak`: every interrupt sent was delivered, none lost, twice or late.
+
+| System | HAL, processors | What ran | Result |
+|---|---|---|---|
+| NT 3.1, 3.5, 3.51 | Standard PC, 1 | `msgping` over ISA IRQ 3 and the own line, 20,000 on the own line; soak of 80,000 | `PASS`, each command |
+| NT 4.0 SP1 | `halapic.dll`, 1 | `msgping`; soak | matches |
+| NT 4.0 SP1 | `halmps.dll` (its own Setup), 2 | `msgping`; soak | matches (new expected file) |
+| NT 4.0 SP1 | Standard PC (its own Setup), 1 | `msgping` over ISA IRQ 3 and the own line | `PASS`, each command |
+| NT 4.0 SP1 | `halmps.dll` (switched), 2; `halapic.dll` and `halmps.dll` on `q35`, 1 and 2; `hal.dll` (switched), 1 | `msgping` | matches (new expected files) |
+| Windows 2000 SP4 | `halmps.dll`, 1 and 2 | `msginfo`, `msgping`; ISA claim | matches |
+| Windows 2000 SP4 | `halmps.dll`, 2 | the guide's example driver with the xHCI controller | works |
+| XP SP3 | `halmacpi.dll`, 1 and 2 | `msginfo`, `msgping` | matches |
+| XP SP3 | `halmacpi.dll`, 2 | the test driver's lifecycle; hibernation; the device gone; the device silent; soak | matches |
+| XP SP3 | `halmacpi.dll`, 2 | the guide's example driver, on `edu` and on the xHCI controller | works |
+| XP SP3 | `halaacpi.dll` and `halacpi.dll` (switched), 1 | `msginfo`, `msgping` | matches |
+| XP SP3 | `halmps.dll` (switched), 1 and 2 | `msginfo`, `msgping`; ISA claim; the second processor | matches |
+| XP SP3 | `halapic.dll` (switched), 1 | `msginfo`, `msgping`; ISA claim | matches (see below) |
+| XP SP3, 2000 SP4, XP x64 SP2 | `halmacpi.dll`, 1; `halmps.dll`, 1; ACPI x64, 2 | MSI4NT Monitor and its demo driver on the xHCI controller | the interrupts arrive; the README's pictures |
+| XP x64 SP2 | ACPI x64, 2 | `msginfo`, `msgping`; lifecycle; hibernation; the device gone; soak | matches |
+| Server 2003 x64 SP1 | ACPI x64, 2 | `msginfo`, `msgping`; hibernation | matches |
+
+- On 2000 with `halmps.dll` the PC has no free ISA line. Plain `msgping`
+  and `/isa` then end with `FALLBACK PASS`, and `/nofallback`, which
+  forbids the fallback, with `RESULT FAIL`. The expected files say so; the
+  own line passes.
+- **New expected files:** those of NT 4.0's `msgsmpl` and `msgsmplh` cells
+  were made before `msgping` used a free ISA line by itself, which it has
+  done since 1.0.0. Each was made from one run and matched by a second.
+  1.1.1's image gives the same lines (read on `halmps.dll` with two
+  processors).
+- **XP on `halapic.dll`**: some runs lose the
+  first heading of the result file, with 1.1.1 as with 1.1.2: Windows takes
+  the small result disk away for less than a second while it still finds
+  its devices, and the test script's first write fails. Of three runs each
+  with a script that writes down the reason, 1.1.1 had one such run and
+  1.1.2 none; its three match the expected file. Two runs of an earlier
+  state of 1.1.2 had it as well. The script now tries each write again
+  until the disk answers.
+- **`msginfo` on XP:** 1.1.1's image did not match the expected file,
+  because its driver did not stop (error 1052). The file was right; the
+  image is corrected.
+- **Not covered by a row:** a device at an address the kernel cannot map.
+  The host tests show the refusal, and a probe on XP, XP x64 and Server
+  2003 x64 shows that these kernels do drop address bits and say so when
+  asked
+  ([record 04](contributing/design/04-msi-programming.md)).
+- **Not run again for 1.1.2:** the rows on systems whose own Setup chose
+  another HAL (`-inst`), the `q35` rows of 2000 and XP, the switched
+  HALs of 2000, and the long soaks. No row was run on Windows 7 or later.
+
+**C++20 (2026-12-31).** C++20 deprecates `++` on a
+volatile, and GCC warned at 14 lines of the header. There the header now
+counts in a function of its own; C, older C++ and the other compilers get
+the same `++` as before. `check-compilers.py` compiles the header in every
+configuration, the README's example, the guide's driver and the sample
+driver as C89, C99, C11, C17, C++11, C++17, C++20 and C++23 with
+`-Wall -Wextra -Werror` (the examples also with `-Wno-unused-function`;
+MinGW-w64: x86, x86 with `-mrtd`, x64): no warning. Every
+configuration's driver image, before and after, is the same but for time
+stamps with Visual C++ 6.0, Open Watcom, MinGW-w64 and WDK
+7.1 x64; with WDK 7.1 x86 the objects were compared. Three sample drivers
+differ: Visual C++'s WDM sample in line numbers and its path, and Open
+Watcom's two, which no longer read back counters they have just set to
+zero, before the interrupt is connected. The Monitor's driver, `msginfo`'s
+and `msgtest`'s are built with Microsoft's compilers only and are not in
+this check.
+
+These three sample drivers, built with the final header, passed in QEMU:
+
+| System | HAL, processors | Driver built with | Result |
+|---|---|---|---|
+| NT 3.1 | Standard PC, 1 | Open Watcom | six forms of `msgping`: `PASS` |
+| NT 4.0 SP1 | Standard PC (its own Setup), 1 | Open Watcom | `msgping`, `/own`: `PASS` |
+| XP SP3 | `halmacpi.dll`, 1 | Open Watcom | matches |
+| XP SP3 | `halmacpi.dll`, 1 | Visual C++ 6.0 | matches |
+
+### The System log in 1.1.2
+
+**2026-12-31, QEMU.** With a free ISA interrupt a claim
+no longer leaves an error (event 24, source `msgsmpl`) in the System log.
+"Entries" counts these errors after all the row's commands; Windows'
+own errors are left out. Every claim and every verdict is the same with
+both headers.
+
+| System | HAL | What ran | IRQ claimed | Entries, 1.1.2 | Entries, 1.1.1 |
+|---|---|---|---|---|---|
+| NT 3.1 | Standard PC | `msgping`, six forms | 3 | 0 | 6 |
+| NT 3.5 | Standard PC | the same | 3 | 0 | 6 |
+| NT 3.51 | Standard PC | the same | 3 | 0 | 6 |
+| NT 4.0 SP1 | Standard PC (its own Setup) | `msgping`, `/own` | 3 | 0 | 1 |
+| NT 4.0 SP1 | Standard PC (`hal.dll`, switched) | the same | 3 | 0 | 1 |
+| NT 4.0 SP1 | `halapic.dll`; `halmps.dll`, two processors | the same | 7 | 0 | 0 |
+| NT 3.1, NT 3.51 | Standard PC | two devices in one driver | 6, and 3 beside it | 0 | 4 |
+| NT 4.0 SP1 | Standard PC (its own Setup) | the same | 6, and 3 beside it | 0 | 1 |
+| NT 3.1, 3.5, 3.51 | Standard PC | `/irq:6,4`, both held | none: `FALLBACK PASS` | 4 | not run |
+| NT 4.0 SP1 | Standard PC (its own Setup) | the same | none: `FALLBACK PASS` | 3 | 5 |
+| NT 4.0 SP1 | `halapic.dll`; `halmps.dll`, two processors | the same | none: `FALLBACK PASS` | 3 | not run |
+
+- **All held:** when every IRQ of the request is held, the library asks
+  Windows for each after all, so the errors appear as with 1.1.1. The
+  driver then uses its normal interrupt line.
+- **Two devices** were run with a test build of the classic sample, which
+  is not in the tree: it connects the second device, sends 1,000
+  interrupts and disconnects it while the first one's claim is held. IRQ 6 is
+  free in these rows because the guest has no floppy drive.
+- **Not covered by a row:** a claim through a WDM layer that answers
+  `IoReportResourceForDetection` on NT 3.1 to 4.0. The host tests show
+  that the look at the resource map is then made too.
+
 ## Automatic ISA claim and `msgping` route overrides
 
 **2026-11-28, QEMU**, using `edu`. Each `PASS` and `FALLBACK PASS` below
@@ -60,11 +182,11 @@ and [build and test](contributing/build-and-test.md#automatic-isa-claim).
 | System | HAL | Driver | Plain `msgping` | `msgping /own` |
 |---|---|---|---|---|
 | NT 3.1 | Standard PC | classic | ISA IRQ 3, `PASS` | own line, `PASS` |
-| NT 3.5 | Standard PC | classic | unread | own line, `PASS` |
+| NT 3.5 | Standard PC | classic | ISA IRQ 3, `PASS` (read for 1.1.2) | own line, `PASS` |
 | NT 3.51 | Standard PC | classic | ISA IRQ 3, `PASS` | own line, `PASS` |
 | NT 4.0 SP1 | `halapic.dll` | classic | ISA IRQ 7, `PASS` | own line, `PASS` |
-| NT 4.0 SP1 | Standard PC | classic | unread | own line, `PASS` |
-| NT 4.0 SP1 | `halmps.dll`, two processors | classic | unread | own line, `PASS` |
+| NT 4.0 SP1 | Standard PC | classic | ISA IRQ 3, `PASS` (read for 1.1.2) | own line, `PASS` |
+| NT 4.0 SP1 | `halmps.dll`, two processors | classic | ISA IRQ 7, `PASS` (read for 1.1.2) | own line, `PASS` |
 | NT 3.1 | Standard PC, one processor | WDMHOST | ISA IRQ 3, `PASS` | own line, `PASS` |
 | NT 3.51 | Standard PC | WDMHOST | ISA IRQ 3, `PASS` | own line, `PASS` |
 | NT 4.0 SP1 | `halmps.dll`, two processors | WDMHOST | ISA IRQ 7, `PASS` | own line, `PASS` |
@@ -104,7 +226,7 @@ XP SP3 x86 (`xp-halmacpi`, one CPU, MSI4HLPR running) and on XP x64 SP2
 - `isa-auto-explicit-claim-retained`
 - `isa-auto-explicit-release`
 
-The classic NT 3.5 ISA route remains unread.
+The classic NT 3.5 ISA route was read for [1.1.2](#version-112).
 
 ### 9x-compatible sample regression on NT
 

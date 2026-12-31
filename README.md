@@ -67,7 +67,7 @@ Windows XP SP3 (x86), "ACPI Multiprocessor PC" HAL, `PinPrivate` set to 1.
 
 ![MSI4NT Monitor on Windows 2000 SP4](docs/images/mon-2k.png)
 
-Windows 2000 SP4, "MPS Multiprocessor PC" HAL, two processors,
+Windows 2000 SP4, "MPS Multiprocessor PC" HAL, one processor,
 `PinPrivate` set to 1.
 
 ![MSI4NT Monitor on Windows XP x64](docs/images/mon-xp64.png)
@@ -118,6 +118,7 @@ static PDRIVER_OBJECT MyDriver;
 
 NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
+    UNREFERENCED_PARAMETER(RegistryPath);
     MyDriver = DriverObject;
     (VOID)MsgIrqInitializeForDriver(NULL, DriverObject);
     /* your dispatch routines; DriverUnload calls MsgIrqUninitialize() last */
@@ -131,11 +132,14 @@ Connect at the start of the device, and use the interrupt line (INTx) when MSI i
 ```c
 static BOOLEAN __stdcall MyMessageIsr(PKINTERRUPT Interrupt, PVOID Context, ULONG MessageID)
 {
+    UNREFERENCED_PARAMETER(Interrupt);
+    UNREFERENCED_PARAMETER(MessageID);
     return MyTakeInterrupt((MY_DEVICE *)Context);
 }
 
 static BOOLEAN NTAPI MyLineIsr(PKINTERRUPT Interrupt, PVOID Context)
 {
+    UNREFERENCED_PARAMETER(Interrupt);
     return MyTakeInterrupt((MY_DEVICE *)Context);
 }
 
@@ -213,7 +217,7 @@ The [developer guide](docs/using/developer-guide.md) has the complete driver. It
 | MinGW-w64 (GCC 13), its own DDK headers | x86 | yes | yes |
 | MinGW-w64 (GCC 13), its own DDK headers | x64 | yes | |
 
-"Yes" means that the header compiles as C and C++ without warnings in every supported configuration, and that the sample driver built with it passed in QEMU.
+"Yes" means that the header compiles as C and C++ without warnings in every supported configuration, and that the sample driver built with it passed in QEMU. With MinGW-w64 it compiles as C89 to C17 and as C++11 to C++23.
 
 With GCC, walk the start resources through a `PCM_PARTIAL_RESOURCE_LIST` pointer: the usual loop over `List[0].PartialResourceList.PartialDescriptors[i]` ends after the first entry, and the driver does not find its memory or interrupt. The [developer guide](docs/using/developer-guide.md#other-compilers) has the loop and the build options.
 
@@ -339,7 +343,7 @@ From the repository's root:
 | `src\samples\guide\build.cmd` | The developer guide's example driver, x86 and amd64 |
 | `src\samples\msginfo\build.cmd`, `msgping\build.cmd`, `msgsoak\build.cmd` | The sample programs and their driver into `out\samples\<arch>\` |
 | `src\samples\platform\nt-legacy\build.cmd` | The classic driver, one image for NT 3.1 to 4.0, into `out\samples\classic\` |
-| `test\host\run.cmd` | Runs the library's host tests. [Release checks](releases/README.md) require Python 3.7 or later, Git with `git archive --mtime` support, a `.git` checkout and the local `v1.1.1` tag |
+| `test\host\run.cmd` | Runs the library's host tests. [Release checks](releases/README.md) require Python 3.7 or later, Git with `git archive --mtime` support, a `.git` checkout and the local `v1.1.2` tag |
 | `test\build\run.cmd` | Compiles the library in every supported configuration and checks each image's imports |
 
 ## What has been tested
@@ -385,8 +389,8 @@ Each result is in [`docs/RESULTS.md`](docs/RESULTS.md).
   the line is private. The default scan can run out of suitable IRQs.
 - The [route results](docs/RESULTS.md#automatic-isa-claim-and-msgping-route-overrides)
   list the QEMU rows where plain `msgping` passed over ISA.
-  Same-boot reclaim passed on classic NT 3.1 and 3.51 Standard PC and
-  on classic NT 4.0 SP1 `halapic.dll`. The classic NT 3.5 ISA route remains unread.
+  Same-boot reclaim passed on classic NT 3.1, 3.5 and 3.51 Standard PC and
+  on classic NT 4.0 SP1 `halapic.dll`.
 - The default x86 WDM image refuses MSI on Windows 98 and ME. The
   stock 98 SE and ME runs exercised the driver's INTx fallback. Guest
   checks with rdc-winwdm's WDM 1.20 opt-in remain open.
@@ -473,7 +477,7 @@ Open an issue in this repository and include:
 
 ## Status
 
-Version 1.1.1 (2026-12-30).
+Version 1.1.2 (2026-12-31).
 
 ## Credits
 

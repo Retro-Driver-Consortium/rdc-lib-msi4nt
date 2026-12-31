@@ -177,13 +177,13 @@ the pointer and the switch were tested with GCC 13.
 ```c
 /* Reached only with every device gone and nothing kept: the copy holds
    nothing, and nothing of this driver can call the library any more. */
-static VOID GdUnload(PDRIVER_OBJECT Driver)
+static VOID NTAPI GdUnload(PDRIVER_OBJECT Driver)
 {
     UNREFERENCED_PARAMETER(Driver);
     (VOID)MsgIrqUninitialize();             /* last: gives back what MsgIrqInitialize kept */
 }
 
-NTSTATUS DriverEntry(PDRIVER_OBJECT Driver, PUNICODE_STRING RegistryPath)
+NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT Driver, PUNICODE_STRING RegistryPath)
 {
     UNICODE_STRING name;
     ULONG i;
@@ -277,7 +277,7 @@ static BOOLEAN __stdcall GdIsr(PKINTERRUPT Interrupt, PVOID Context, ULONG Messa
     return TRUE;
 }
 
-static VOID GdDpc(PKDPC Dpc, PVOID Context, PVOID A1, PVOID A2)
+static VOID NTAPI GdDpc(PKDPC Dpc, PVOID Context, PVOID A1, PVOID A2)
 {
     GD_EXT *x = (GD_EXT *)Context;
 
@@ -336,13 +336,13 @@ static VOID GdFlushDpcs(VOID)
     KeRevertToUserAffinityThread();         /* no system affinity left for msi4nt */
 }
 
-static BOOLEAN GdOpenGate(PVOID Context)
+static BOOLEAN NTAPI GdOpenGate(PVOID Context)
 {
     ((GD_EXT *)Context)->Open = TRUE;
     return TRUE;
 }
 
-static BOOLEAN GdShutGate(PVOID Context)
+static BOOLEAN NTAPI GdShutGate(PVOID Context)
 {
     ((GD_EXT *)Context)->Open = FALSE;
     return TRUE;
@@ -613,7 +613,7 @@ let connect and disconnect manage the claim.
 <!-- sample: src/samples/guide/msgguide.c rearm -->
 ```c
 /* The return to D0, from a work item (PASSIVE_LEVEL), the D0 IRP held. */
-static VOID GdD0Work(PDEVICE_OBJECT Fdo, PVOID Context)
+static VOID NTAPI GdD0Work(PDEVICE_OBJECT Fdo, PVOID Context)
 {
     GD_EXT *x = (GD_EXT *)Context;
     PIRP irp = x->D0Irp;
@@ -645,7 +645,7 @@ static VOID GdD0Work(PDEVICE_OBJECT Fdo, PVOID Context)
     IoReleaseRemoveLock(&x->RemoveLock, irp);
 }
 
-static NTSTATUS GdD0Done(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
+static NTSTATUS NTAPI GdD0Done(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 {
     GD_EXT *x = (GD_EXT *)Context;
 
@@ -678,7 +678,7 @@ opened again only after the re-arm on the way back:
 <!-- sample: src/samples/guide/msgguide.c power -->
 ```c
 /* DO_POWER_PAGABLE is set, so power IRPs come at PASSIVE_LEVEL. */
-static NTSTATUS GdPower(PDEVICE_OBJECT Fdo, PIRP Irp)
+static NTSTATUS NTAPI GdPower(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     GD_EXT *x = (GD_EXT *)Fdo->DeviceExtension;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -847,7 +847,7 @@ static VOID GdEnd(GD_EXT *x, ULONG Flags)
 
 <!-- sample: src/samples/guide/msgguide.c pnp -->
 ```c
-static NTSTATUS GdPnp(PDEVICE_OBJECT Fdo, PIRP Irp)
+static NTSTATUS NTAPI GdPnp(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     GD_EXT *x = (GD_EXT *)Fdo->DeviceExtension;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);

@@ -165,7 +165,7 @@ its single EOI read on each APIC-mode HAL of 2000 and XP and on XP x64;
 what is still missing of Q16 is in its row of the
 [roadmap](docs/contributing/roadmap.md), and the answers are in
 [design record 01](docs/contributing/design/01-fake-irq.md), section 2.
-The [1.1.1 release package](releases/1.1.1/) is a draft and not published.
+The [1.1.2 release package](releases/1.1.2/) is a draft and not published.
 
 **The range is Windows 2000 and XP (x86) and XP x64** (owner, 2026-11-16,
 replacing the decision of 2026-11-08 that every NT from 3.1 to XP is in
@@ -228,7 +228,7 @@ and the KMDF sample follow the release.
   amd64` (WDK 7.1) with an `NTamd64` models section in its INF (owner,
   2026-11-23: "Add amd64 build (Recommended)", to the question whether to add an
   amd64 demo build to the repo, since the demo built only for x86).
-  The monitor's window title carries the version ("RDC MSI4NT Monitor 1.1.1",
+  The monitor's window title carries the version ("RDC MSI4NT Monitor 1.1.2",
   from `MSI4NT_VERSION_STRING`, which `build.cmd` reads from `msi4nt.h`), and
   the three Monitor screenshots were taken again, XP x64 from this tree's
   amd64 build (owner, 2026-11-23: "Yes: title + retake (Recommended)", to the
@@ -458,6 +458,8 @@ including section 4 on AI-assisted code.
   values ([API](docs/using/api.md#routine-lookup-and-the-helper)).
   Version 1.1.1, the third release, lets the header build with Open
   Watcom and MinGW-w64; its interface is that of 1.1.0.
+  Version 1.1.2, the fourth, corrects faults after sleep and when a card
+  is exchanged; its interface is that of 1.1.1.
   `test/host/check-header.ps1`, run first by
   `test/host/run.cmd`, fails when the comment lines differ from the macros
   or the date is older than the last commit that touched the header.

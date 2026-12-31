@@ -4,8 +4,8 @@
  * msi4nt.h - message-signaled interrupts for Windows NT drivers before
  * Vista, with an API shaped like Vista's IoConnectInterruptEx.
  *
- * Version 1.1.1
- * Last edited 2026-12-30
+ * Version 1.1.2
+ * Last edited 2026-12-31
  *
  * The contract is docs/using/api.md; the delivery path is design record 01
  * (docs/contributing/design/01-fake-irq.md), the hosted build and amd64
@@ -39,12 +39,12 @@
  * MSI4NT_VERSION, the integer the signature embeds, is the major number. */
 #define MSI4NT_VERSION_MAJOR 1
 #define MSI4NT_VERSION_MINOR 1
-#define MSI4NT_VERSION_PATCH 1
+#define MSI4NT_VERSION_PATCH 2
 #define MSI4NT_VERSION MSI4NT_VERSION_MAJOR
 #define MSI4NT_VERSION_STRING MSI4NT_STR(MSI4NT_VERSION_MAJOR) "."     MSI4NT_STR(MSI4NT_VERSION_MINOR) "." MSI4NT_STR(MSI4NT_VERSION_PATCH)
 /* major * 10000 + minor * 100 + patch, for #if comparisons. */
 #define MSI4NT_VERSION_NUM (MSI4NT_VERSION_MAJOR * 10000 +     MSI4NT_VERSION_MINOR * 100 + MSI4NT_VERSION_PATCH)
-#define MSI4NT_DATE "2026-12-30"
+#define MSI4NT_DATE "2026-12-31"
 
 /* The signature every image that compiles the implementation carries
  * (docs/using/api.md, "The signature"): the library's name, the header
@@ -867,6 +867,7 @@ typedef struct _MSGIRQP_CAPS {
     USHORT MsixControl;
     USHORT Command;
     USHORT Vendor;
+    ULONG Id;                   /* the first dword: vendor and device ID */
 } MSGIRQP_CAPS;
 
 static BOOLEAN MsgIrqpRead8(const MSGIRQP_IO *Io, ULONG Off, UCHAR *V)
@@ -919,9 +920,10 @@ static ULONG MsgIrqpWalk(const MSGIRQP_IO *Io, MSGIRQP_CAPS *Caps)
     Caps->MsiControl = 0;
     Caps->MsixControl = 0;
     Caps->Command = 0;
-    if (!MsgIrqpRead16(Io, MSGIRQP_CFG_VENDOR, &Caps->Vendor)) {
+    if (!MsgIrqpRead32(Io, MSGIRQP_CFG_VENDOR, &Caps->Id)) {
         return MSGIRQ_STATUS_CONFIG_ACCESS;
     }
+    Caps->Vendor = (USHORT)Caps->Id;
     if (Caps->Vendor == 0xFFFF) {
         return MSGIRQ_STATUS_OK;
     }
@@ -1125,7 +1127,124 @@ typedef struct _MSGIRQP_TARGET {
     volatile ULONG *Table;      /* MSI-X: the mapped table */
     ULONG TableEntries;
     ULONG PmCap;                /* the power management capability; 0 = none */
+    ULONG Id;                   /* vendor and device ID at connect; 0 = not recorded */
+    ULONG Other;                /* the mechanism not used: its capability; 0 = none */
+    ULONG TableLow;             /* MSI-X: the physical address Table maps; */
+    ULONG TableHigh;            /*        both 0 = not recorded */
 } MSGIRQP_TARGET;
+
+/* Does the function found at connect still answer in its place, with its
+ * capabilities where they were? Another device there, or none, is not the
+ * connection's to write. A failed read: no. */
+static BOOLEAN MsgIrqpSameFunction(const MSGIRQP_IO *Io, const MSGIRQP_TARGET *T)
+{
+    ULONG id;
+    UCHAR cap;
+    BOOLEAN msix = (BOOLEAN)(T->Type == MSGIRQ_MESSAGE_MSIX);
+
+    if (T->Id == 0) {
+        return TRUE;
+    }
+    if (!MsgIrqpRead32(Io, MSGIRQP_CFG_VENDOR, &id) || id != T->Id ||
+        !MsgIrqpRead8(Io, T->Cap, &cap) || cap != (msix ? MSGIRQP_CAPID_MSIX : MSGIRQP_CAPID_MSI)) {
+        return FALSE;
+    }
+    return (BOOLEAN)(T->Other == 0 ||
+                     (MsgIrqpRead8(Io, T->Other, &cap) &&
+                      cap == (msix ? MSGIRQP_CAPID_MSI : MSGIRQP_CAPID_MSIX)));
+}
+
+/* The largest upper half of a physical address the system can map (design
+ * record 04, section 3): on x86 0 without PAE; with it, and on x64, what
+ * the processor's address width allows. Top and Sizes are EAX of CPUID
+ * leaves 80000000h and 80000008h; without the second leaf the width is 36
+ * bits. */
+#define MSGIRQP_PHYS_BITS_PAE 36UL
+static ULONG MsgIrqpHighMax(BOOLEAN Pae, ULONG Top, ULONG Sizes)
+{
+    ULONG bits = MSGIRQP_PHYS_BITS_PAE;
+
+    if (!Pae) {
+        return 0;
+    }
+    if ((Top & 0xFFFF0000UL) == 0x80000000UL && Top >= 0x80000008UL) {
+        bits = Sizes & 0xFFUL;
+    }
+    if (bits > 52) {                            /* a page table entry has no more */
+        bits = 52;
+    }
+    return (bits > 32) ? (1UL << (bits - 32)) - 1UL : 0;
+}
+
+/* Where the MSI-X table is now (design record 04, section 3), from the
+ * capability and its BAR; read-only. HighMax: the largest upper half this
+ * system can map. The table offset is added with its carry, and the
+ * table's last byte must be reachable too. */
+static ULONG MsgIrqpTableAt(const MSGIRQP_IO *Io, ULONG Cap, USHORT Control, ULONG HighMax,
+                            ULONG *Low, ULONG *High)
+{
+    ULONG tbl;
+    ULONG bir;
+    ULONG bar;
+    ULONG barHi = 0;
+    ULONG low;
+    ULONG high;
+    ULONG last;
+    ULONG top;
+    BOOLEAN wide;
+
+    if (!MsgIrqpRead32(Io, Cap + 4UL, &tbl)) {
+        return MSGIRQ_STATUS_CONFIG_ACCESS;
+    }
+    bir = tbl & 7UL;
+    if (bir > 5) {
+        return MSGIRQ_STATUS_NO_MSI_CAP;
+    }
+    if (!MsgIrqpRead32(Io, MSGIRQP_CFG_BAR0 + bir * 4UL, &bar)) {
+        return MSGIRQ_STATUS_CONFIG_ACCESS;
+    }
+    if (bar & 1UL) {
+        return MSGIRQ_STATUS_NO_MSI_CAP;        /* an I/O BAR */
+    }
+    wide = (BOOLEAN)((bar & 6UL) == 4UL);
+    if (wide) {                                 /* 64-bit */
+        if (bir == 5) {
+            return MSGIRQ_STATUS_NO_MSI_CAP;
+        }
+        if (!MsgIrqpRead32(Io, MSGIRQP_CFG_BAR0 + (bir + 1) * 4UL, &barHi)) {
+            return MSGIRQ_STATUS_CONFIG_ACCESS;
+        }
+    }
+    bar &= ~0xFUL;
+    if (bar == 0 && barHi == 0) {
+        return MSGIRQ_STATUS_NO_MSI_CAP;
+    }
+    low = (bar + (tbl & ~7UL)) & 0xFFFFFFFFUL;
+    high = barHi + ((low < bar) ? 1UL : 0UL);
+    last = (low + ((Control & MSGIRQP_MSIX_SIZE_MASK) + 1UL) * MSGIRQP_MSIX_ENTRY_BYTES - 1UL) & 0xFFFFFFFFUL;
+    top = high + ((last < low) ? 1UL : 0UL);
+    if (high < barHi || top < high || top > (wide ? HighMax : 0UL)) {
+        return MSGIRQ_STATUS_NO_MSI_CAP;        /* past what the BAR or the system reaches */
+    }
+    *Low = low;
+    *High = high;
+    return MSGIRQ_STATUS_OK;
+}
+
+/* Does Table still map the function's table? A BAR may be given another
+ * address while the function sleeps. No limit is given: the comparison is
+ * exact, and nothing is mapped from its result. */
+static BOOLEAN MsgIrqpTableStill(const MSGIRQP_IO *Io, const MSGIRQP_TARGET *T)
+{
+    ULONG low;
+    ULONG high;
+
+    if (T->TableLow == 0 && T->TableHigh == 0) {
+        return TRUE;
+    }
+    return (BOOLEAN)(MsgIrqpTableAt(Io, T->Cap, T->Control, 0xFFFFFFFFUL, &low, &high) == MSGIRQ_STATUS_OK &&
+                     low == T->TableLow && high == T->TableHigh);
+}
 
 /* Is the function in D0 (design record 04, section 7)? The power
  * management capability's PowerState, read now; a function without the
@@ -1144,20 +1263,27 @@ static BOOLEAN MsgIrqpInD0(const MSGIRQP_IO *Io, ULONG PmCap)
     return ((pmcsr & MSGIRQP_PM_STATE_MASK) == 0) ? TRUE : FALSE;
 }
 
-/* May the MSI-X table be touched now: Memory Space Enable set and the
- * function in D0 (record 04, sections 3 and 7). A failed read: no. */
-static BOOLEAN MsgIrqpTableReachable(const MSGIRQP_IO *Io, const MSGIRQP_TARGET *T)
+/* Does the function decode its MSI-X table now: Memory Space Enable set
+ * and in D0 (record 04, sections 3 and 7). A failed read: no. */
+static BOOLEAN MsgIrqpTableDecodes(const MSGIRQP_IO *Io, const MSGIRQP_TARGET *T)
 {
     USHORT cmd;
 
-    if (T->Table == NULL || !MsgIrqpRead16(Io, MSGIRQP_CFG_COMMAND, &cmd) || (cmd & MSGIRQP_CMD_MSE) == 0) {
+    if (!MsgIrqpRead16(Io, MSGIRQP_CFG_COMMAND, &cmd) || (cmd & MSGIRQP_CMD_MSE) == 0) {
         return FALSE;
     }
     return MsgIrqpInD0(Io, T->PmCap);
 }
 
-/* An arm refused before any write because the table cannot be reached
- * (record 04, section 7): the caller does not disarm, and reports
+/* May the MSI-X table be touched now: mapped, decoding, and the mapping
+ * still where the function has the table. */
+static BOOLEAN MsgIrqpTableReachable(const MSGIRQP_IO *Io, const MSGIRQP_TARGET *T)
+{
+    return (BOOLEAN)(T->Table != NULL && MsgIrqpTableDecodes(Io, T) && MsgIrqpTableStill(Io, T));
+}
+
+/* An arm refused before any write because the function or its table cannot
+ * be reached (record 04, section 7): the caller does not disarm, and reports
  * MSGIRQ_STATUS_CONFIG_ACCESS. Never returned by a public call. */
 #define MSGIRQP_STATUS_UNREACHED 0x100UL
 
@@ -1246,12 +1372,78 @@ static BOOLEAN MsgIrqpMsixDisarm(const MSGIRQP_IO *Io, MSGIRQP_TARGET *T)
     return TRUE;
 }
 
+/* Is either enable set? Returns FALSE on a failed read (with *Set TRUE,
+ * the conservative answer). */
+static BOOLEAN MsgIrqpEnabled(const MSGIRQP_IO *Io, const MSGIRQP_CAPS *Caps,
+                              BOOLEAN *Set)
+{
+    USHORT ctl;
+
+    *Set = TRUE;
+    if (Caps->MsiOffset != 0) {
+        if (!MsgIrqpRead16(Io, Caps->MsiOffset + 2UL, &ctl)) {
+            return FALSE;
+        }
+        if (ctl & MSGIRQP_MSI_ENABLE) {
+            return TRUE;
+        }
+    }
+    if (Caps->MsixOffset != 0) {
+        if (!MsgIrqpRead16(Io, Caps->MsixOffset + 2UL, &ctl)) {
+            return FALSE;
+        }
+        if (ctl & MSGIRQP_MSIX_ENABLE) {
+            return TRUE;
+        }
+    }
+    *Set = FALSE;
+    return TRUE;
+}
+
+/* The mechanism the connection does not use, off: both may not be enabled
+ * at once, and connect found both off, but firmware may have used the
+ * function while the system slept. FALSE: not confirmed off. */
+static BOOLEAN MsgIrqpOtherOff(const MSGIRQP_IO *Io, const MSGIRQP_TARGET *T)
+{
+    USHORT enable = (USHORT)((T->Type == MSGIRQ_MESSAGE_MSIX) ? MSGIRQP_MSI_ENABLE : MSGIRQP_MSIX_ENABLE);
+    USHORT ctl;
+
+    if (T->Other == 0) {
+        return TRUE;
+    }
+    if (!MsgIrqpRead16(Io, T->Other + 2UL, &ctl)) {
+        return FALSE;
+    }
+    if ((ctl & enable) == 0) {
+        return TRUE;
+    }
+    return (BOOLEAN)(MsgIrqpWrite16(Io, T->Other + 2UL, (USHORT)(ctl & ~enable)) &&
+                     MsgIrqpRead16(Io, T->Other + 2UL, &ctl) && (ctl & enable) == 0);
+}
+
+/* Another device in the function's place: nothing is written to it. With
+ * its capability list whole and neither mechanism enabled, no message can
+ * come from that place, and the function counts as disabled. */
+static BOOLEAN MsgIrqpPlaceSilent(const MSGIRQP_IO *Io)
+{
+    MSGIRQP_CAPS caps;
+    BOOLEAN set;
+
+    return (BOOLEAN)(MsgIrqpWalk(Io, &caps) == MSGIRQ_STATUS_OK && caps.Vendor != 0xFFFF &&
+                     MsgIrqpEnabled(Io, &caps, &set) && !set);
+}
+
 static BOOLEAN MsgIrqpDisarm(const MSGIRQP_IO *Io, MSGIRQP_TARGET *T)
 {
-    if (T->Type == MSGIRQ_MESSAGE_MSIX) {
-        return MsgIrqpMsixDisarm(Io, T);
+    if (!MsgIrqpSameFunction(Io, T)) {
+        return MsgIrqpPlaceSilent(Io);
     }
-    return MsgIrqpMsiDisarm(Io, T);
+    /* Both mechanisms: firmware may have left the other one on, and the
+     * function then raises no line interrupt either. */
+    if (!((T->Type == MSGIRQ_MESSAGE_MSIX) ? MsgIrqpMsixDisarm(Io, T) : MsgIrqpMsiDisarm(Io, T))) {
+        return FALSE;
+    }
+    return MsgIrqpOtherOff(Io, T);
 }
 
 /*
@@ -1349,7 +1541,8 @@ static ULONG MsgIrqpMsixArm(const MSGIRQP_IO *Io, MSGIRQP_TARGET *T,
         return MSGIRQP_STATUS_UNREACHED;                /* nothing written (record 04, section 7) */
     }
     if (!MsgIrqpRead8(Io, T->Cap, &id) || id != MSGIRQP_CAPID_MSIX ||
-        !MsgIrqpRead16(Io, T->Cap + 2UL, &ctl)) {
+        !MsgIrqpRead16(Io, T->Cap + 2UL, &ctl) ||
+        ((ctl ^ T->Control) & MSGIRQP_MSIX_SIZE_MASK) != 0) {
         return MSGIRQ_STATUS_CONFIG_ACCESS;
     }
     ctl = (USHORT)((ctl | MSGIRQP_MSIX_FMASK) & ~MSGIRQP_MSIX_ENABLE);
@@ -1396,6 +1589,14 @@ static ULONG MsgIrqpMsixArm(const MSGIRQP_IO *Io, MSGIRQP_TARGET *T,
 static ULONG MsgIrqpArm(const MSGIRQP_IO *Io, MSGIRQP_TARGET *T,
                         ULONG Address, ULONG Data)
 {
+    if (!MsgIrqpSameFunction(Io, T) ||
+        (T->Type == MSGIRQ_MESSAGE_MSIX && !MsgIrqpTableReachable(Io, T))) {
+        MSI4NT_TRACE(("msi4nt: the function or its MSI-X table is not reachable, nothing written\n"));
+        return MSGIRQP_STATUS_UNREACHED;                /* nothing written (record 04, section 7) */
+    }
+    if (!MsgIrqpOtherOff(Io, T)) {
+        return MSGIRQ_STATUS_CONFIG_ACCESS;
+    }
     if (T->Type == MSGIRQ_MESSAGE_MSIX) {
         return MsgIrqpMsixArm(Io, T, Address, Data);
     }
@@ -1543,34 +1744,6 @@ static ULONG MsgIrqpTeardown(const MSGIRQP_IO *Io, MSGIRQP_TARGET *T, ULONG Flag
         return MSGIRQP_OFF_ABSENT;
     }
     return MSGIRQP_OFF_NONE;
-}
-
-/* Is either enable set? Returns FALSE on a failed read (with *Set TRUE,
- * the conservative answer). */
-static BOOLEAN MsgIrqpEnabled(const MSGIRQP_IO *Io, const MSGIRQP_CAPS *Caps,
-                              BOOLEAN *Set)
-{
-    USHORT ctl;
-
-    *Set = TRUE;
-    if (Caps->MsiOffset != 0) {
-        if (!MsgIrqpRead16(Io, Caps->MsiOffset + 2UL, &ctl)) {
-            return FALSE;
-        }
-        if (ctl & MSGIRQP_MSI_ENABLE) {
-            return TRUE;
-        }
-    }
-    if (Caps->MsixOffset != 0) {
-        if (!MsgIrqpRead16(Io, Caps->MsixOffset + 2UL, &ctl)) {
-            return FALSE;
-        }
-        if (ctl & MSGIRQP_MSIX_ENABLE) {
-            return TRUE;
-        }
-    }
-    *Set = FALSE;
-    return TRUE;
 }
 
 /* Chooses the capability for MessageType (design record 04, section 1):
@@ -2537,6 +2710,25 @@ static LONG MsgIrqpXchg(volatile LONG *Target, LONG New)
 #define MsgIrqpXchg(t, n) InterlockedExchange((t), (n))
 #endif
 
+/* One more in a volatile counter: MSGIRQP_COUNT, and MSGIRQP_COUNTED with
+ * its value then. C++20 deprecates ++ on a volatile and the value of an
+ * assignment to one (GCC and Clang warn), so there both are a read and a
+ * write in a function of its own. */
+#if defined(__cplusplus) && __cplusplus > 201703L
+static __inline ULONG MsgIrqpInc(volatile ULONG *Counter)
+{
+    ULONG n = *Counter + 1;
+
+    *Counter = n;
+    return n;
+}
+#define MSGIRQP_COUNT(c)   ((VOID)MsgIrqpInc((volatile ULONG *)&(c)))
+#define MSGIRQP_COUNTED(c) MsgIrqpInc((volatile ULONG *)&(c))
+#else
+#define MSGIRQP_COUNT(c)   (c)++
+#define MSGIRQP_COUNTED(c) (++(c))
+#endif
+
 /* ------------------------------------------------------------------ */
 /* Part A, the ISA claim's pure decisions (design record 05): the      */
 /* brake's counting and threshold, the candidate list, and what the    */
@@ -2594,7 +2786,7 @@ static BOOLEAN MsgIrqpBrakeCount(MSGIRQP_BRAKE *B, BOOLEAN Claimed)
         }
         return FALSE;
     }
-    B->Stray++;
+    MSGIRQP_COUNT(B->Stray);
     for (;;) {
         old = B->Run;
         if ((ULONG)old >= MSGIRQP_BRAKE_MAX) {
@@ -2760,6 +2952,35 @@ static BOOLEAN MsgIrqpSumZero(const UCHAR *p, ULONG n)
     }
     return (s == 0) ? TRUE : FALSE;
 }
+
+#if defined(MSI4NT_X86) || defined(MSI4NT_HOST_TEST)
+/* Is it Irq's turn in the claim's round (design record 05, section 2.2,
+ * step 5)? Taken: the IRQs the resource map lists as another driver's.
+ * The first round passes them over, with the reason the report would have
+ * given; the second, reached only when no other candidate passed, reports
+ * them after all, so the map alone never costs the claim. */
+static BOOLEAN MsgIrqpIsaTurn(MSGIRQP_ISA_PICK *K, ULONG Irq, ULONG Taken, BOOLEAN Second)
+{
+    BOOLEAN taken = (BOOLEAN)((Taken & (1UL << Irq)) != 0);
+
+    if (Second) {
+        if (taken) {
+            K->Reason[Irq] = MSGIRQ_ISA_NOT_TRIED;
+            K->Detail[Irq] = 0;
+        }
+        return taken;
+    }
+    if (K->Reason[Irq] != MSGIRQ_ISA_NOT_TRIED) {
+        return FALSE;
+    }
+    if (taken) {
+        K->Reason[Irq] = MSGIRQ_ISA_CONFLICT;
+        K->Detail[Irq] = 0xC0000018UL;          /* STATUS_CONFLICTING_ADDRESSES */
+        return FALSE;
+    }
+    return TRUE;
+}
+#endif
 
 /* The MADT's interrupt source overrides (ACPI 5.2.12.5): type 2, length
  * 10, bus at 2, source IRQ at 3, GSI at 4. */
@@ -3578,6 +3799,7 @@ static ULONG MsgIrqpPoolRun(ULONG Pools, ULONG Scan, BOOLEAN Share, MSGIRQP_STEP
 #define MSGIRQP_HAL_VECTOR      4
 #define MSGIRQP_HAL_IDT         5               /* the IDT gate leads elsewhere (record 08) */
 #define MSGIRQP_HAL_CHANGED     6               /* the claim's line is no longer the HAL's */
+#define MSGIRQP_HAL_APIC        9               /* PIC mode: the local APIC is off or changed */
 #define MSGIRQP_HAL_NO_LOOKUP   8               /* InitReason only, no judgement of the HAL: an NT
                                                    system, and no routine lookup (the helper absent
                                                    or refused, no Resolve; design record 16) */
@@ -4424,12 +4646,19 @@ typedef ULONG (*MSGIRQP_ISA_ACQUIRE)(const MSGIRQ_CONNECT_PARAMS *Params,
 typedef ULONG (*MSGIRQP_ISA_RELEASE_FN)(ULONG Bus, ULONG Dev, ULONG Func);
 typedef BOOLEAN (*MSGIRQP_ISA_WITHDRAW)(MSGIRQP_ISA *Claim);
 
+/* Every member zero. g++ -Wextra wants each one named after { 0 }. */
+#if defined(__cplusplus) && defined(__GNUC__)
+#define MSGIRQP_ZEROED { }
+#else
+#define MSGIRQP_ZEROED {0}
+#endif
+
 static ULONG MsgIrqpIsaGetForConnect(MSGIRQP_ISA_MEMBER **Members, const MSGIRQ_CONNECT_PARAMS *P,
                                      PDRIVER_OBJECT Driver, ULONG Prior, MSGIRQP_ISA_ACQUIRE Acquire,
                                      MSGIRQP_ISA **Claim)
 {
     MSGIRQP_ISA_MEMBER *m;
-    MSGIRQ_ISA_PARAMS options = {0};
+    MSGIRQ_ISA_PARAMS options = MSGIRQP_ZEROED;
     ULONG status;
 
     m = MsgIrqpIsaFindMember(*Members, P->MessageBased.Bus, P->MessageBased.Dev, P->MessageBased.Func);
@@ -4685,6 +4914,7 @@ static struct {
     MSGIRQ_HOST Host;
     BOOLEAN HaveHost;
     MSGIRQP_SET_AFFINITY SetAffinity;
+    LONGLONG (NTAPI *PhysicalAt)(PVOID Va);     /* MmGetPhysicalAddress, resolved, or NULL */
 #if MSGIRQP_HELPER
     /* Design record 16: the default x86 image's routine lookup and the
      * names it resolves in place of importing them. */
@@ -4821,6 +5051,9 @@ static struct {
     MSGIRQP_ENUM_KEY IsaEnumKey;
     MSGIRQP_QUERY_VALUE IsaQueryValue;
     MSGIRQP_CLOSE IsaClose;
+#if defined(MSI4NT_X86)
+    MSGIRQP_ENUM_KEY IsaEnumValue;      /* ZwEnumerateValueKey; NULL: the resource map is not looked at */
+#endif
     MSGIRQP_CURRENT_PROCESS IsaProcess;
     PEPROCESS *IsaSystemProcess;
 #if defined(MSI4NT_CALLER_AFFINITY)
@@ -6298,14 +6531,14 @@ static VOID MsgIrqpEvEarly(ULONG Call, ULONG Status)
  * most 32 times per connection (record 08, section 3). */
 static VOID MsgIrqpEvSwallowed(MSGIRQP_TRAMP *T, ULONG Why)
 {
-    if (T->Swallowed != 0xFFFFFFFFUL && MsgIrqpPowerOfTwo(++T->Swallowed)) {
+    if (T->Swallowed != 0xFFFFFFFFUL && MsgIrqpPowerOfTwo(MSGIRQP_COUNTED(T->Swallowed))) {
         MsgIrqpEv(MSGIRQ_EVENT_SWALLOWED, T->Location, T->Swallowed, T->IdtVector, Why, 0, FALSE);
     }
 }
 
 static VOID MsgIrqpEvStray(MSGIRQP_TRAMP *T)
 {
-    if (T->StrayNoted != 0xFFFFFFFFUL && MsgIrqpPowerOfTwo(++T->StrayNoted)) {
+    if (T->StrayNoted != 0xFFFFFFFFUL && MsgIrqpPowerOfTwo(MSGIRQP_COUNTED(T->StrayNoted))) {
         MsgIrqpEv(MSGIRQ_EVENT_STRAY, T->Location, T->Entries, T->Stray, T->IdtVector, 0, FALSE);
     }
 }
@@ -6327,10 +6560,10 @@ static BOOLEAN __stdcall MsgIrqpTrampoline(PKINTERRUPT Interrupt, PVOID Context)
 #endif
         return TRUE;
     }
-    t->Entries++;
+    MSGIRQP_COUNT(t->Entries);
     mine = t->Routine(Interrupt, t->Context, 0);
     if (!mine) {
-        t->Stray++;
+        MSGIRQP_COUNT(t->Stray);
 #if defined(MSGIRQP_HISTORY)
         MsgIrqpEvStray(t);
 #endif
@@ -6395,18 +6628,18 @@ static BOOLEAN __stdcall MsgIrqpPicTrampoline(PKINTERRUPT Interrupt, PVOID Conte
     MSGIRQP_TRAMP *t = (MSGIRQP_TRAMP *)Context;
     BOOLEAN mine;
 
-    t->PicSeen++;                                       /* before any EOI (section 15) */
+    MSGIRQP_COUNT(t->PicSeen);                          /* before any EOI (section 15) */
     mine = (t->Isa != NULL) ? MsgIrqpIsaTrampoline(Interrupt, Context)
                             : MsgIrqpTrampoline(Interrupt, Context);
     switch (MsgIrqpPicEnd(t->IdtVector, TRUE)) {
     case MSGIRQP_PIC_EOI_WRITE:
-        t->PicEoi++;
+        MSGIRQP_COUNT(t->PicEoi);
         break;
     case MSGIRQP_PIC_EOI_NONE:
-        t->PicLine++;
+        MSGIRQP_COUNT(t->PicLine);
         break;
     default:
-        t->PicOdd++;
+        MSGIRQP_COUNT(t->PicOdd);
         break;
     }
     return mine;
@@ -6452,7 +6685,7 @@ static BOOLEAN __stdcall MsgIrqpPicLookSync(PVOID Context)
 
     if (MsgIrqpPicLook(MsgIrqpPicEnd(t->IdtVector, FALSE), t->PicSeen, &t->PicArmed, &t->PicSnap) ==
         MSGIRQP_PIC_LOOK_RECOVER) {
-        t->PicRecovered++;
+        MSGIRQP_COUNT(t->PicRecovered);
 #if defined(MSI4NT_TEST_PIC_NOTE_PORT)
         /* Test builds only: one byte to an emulator's debug port per
          * recovery, for the readings of section 15. */
@@ -6503,11 +6736,11 @@ static BOOLEAN __stdcall MsgIrqpIsaTrampoline(PKINTERRUPT Interrupt, PVOID Conte
 #endif
         return i->Shared ? FALSE : TRUE;
     }
-    i->Brake.Entries++;
-    t->Entries++;
+    MSGIRQP_COUNT(i->Brake.Entries);
+    MSGIRQP_COUNT(t->Entries);
     claimed = t->Routine(Interrupt, t->Context, 0);
     if (!claimed) {
-        t->Stray++;
+        MSGIRQP_COUNT(t->Stray);
 #if defined(MSGIRQP_HISTORY)
         MsgIrqpEvStray(t);
 #endif
@@ -6738,53 +6971,131 @@ static MSGIRQP_CONN *MsgIrqpNewConn(ULONG Count)
 
 /* ------------------------- MSI-X mapping -------------------------- */
 
-/* Maps the MSI-X table (design record 04, section 3). Returns a status. */
+/* The largest upper half of an address MmMapIoSpace can be asked for. On
+ * x86 memory above 4 GB is reached only with the kernel's page tables in
+ * PAE form (CR4 bit 5): without it the upper half is dropped and other
+ * memory is mapped. Called only after the local APIC was found, so the
+ * processor has CR4 and CPUID. */
+static ULONG MsgIrqpMapsHigh(VOID)
+{
+#if defined(MSI4NT_X86)
+    ULONG v;
+    ULONG top;
+    ULONG sizes = 0;
+    ULONG edx;
+
+#if MSGIRQP_ASM_GNU
+    __asm__ __volatile__("mov %%cr4, %0" : "=r" (v));
+#else
+    __asm {
+        xor eax, eax
+        _emit 0x0F
+        _emit 0x20
+        _emit 0xE0
+        mov v, eax
+    }
+#endif
+    if ((v & 0x20UL) == 0) {
+        return MsgIrqpHighMax(FALSE, 0, 0);
+    }
+    MsgIrqpCpuid(0x80000000UL, &top, &edx);
+    if ((top & 0xFFFF0000UL) == 0x80000000UL && top >= 0x80000008UL) {
+        MsgIrqpCpuid(0x80000008UL, &sizes, &edx);
+    }
+    return MsgIrqpHighMax(TRUE, top, sizes);
+#elif MSGIRQP_ASM_GNU
+    ULONG top;
+    ULONG sizes = 0;
+    ULONG edx;
+
+    MsgIrqpCpuid(0x80000000UL, &top, &edx);
+    if (top >= 0x80000008UL) {
+        MsgIrqpCpuid(0x80000008UL, &sizes, &edx);
+    }
+    return MsgIrqpHighMax(TRUE, top, sizes);
+#else
+    ULONG top;
+    int info[4];
+
+    __cpuid(info, (int)0x80000000UL);
+    top = (ULONG)info[0];
+    if (top >= 0x80000008UL) {
+        __cpuid(info, (int)0x80000008UL);
+    }
+    return MsgIrqpHighMax(TRUE, top, (ULONG)info[0]);
+#endif
+}
+
+/* Does the new mapping Va lead to the Bytes at High:Low? A PAE kernel, and
+ * an x64 one before Vista, keeps fewer address bits in a page table entry
+ * than the processor may have, how many depends on its version, and
+ * MmMapIoSpace does not say that it dropped some. So the kernel is asked where the first and the last byte
+ * are, before anything is read or written there. */
+static BOOLEAN MsgIrqpMapHolds(PVOID Va, ULONG Low, ULONG High, ULONG Bytes)
+{
+    LARGE_INTEGER at;
+    ULONG last = Low + (Bytes - 1UL);
+    ULONG top = High + ((last < Low) ? 1UL : 0UL);
+
+    if (top == 0) {
+        return TRUE;
+    }
+    if (MsgIrqpG.PhysicalAt == NULL) {
+        return FALSE;
+    }
+    at.QuadPart = MsgIrqpG.PhysicalAt(Va);
+    if (at.LowPart != Low || (ULONG)at.HighPart != High) {
+        return FALSE;
+    }
+    at.QuadPart = MsgIrqpG.PhysicalAt((PUCHAR)Va + (Bytes - 1UL));
+    return (BOOLEAN)(at.LowPart == last && (ULONG)at.HighPart == top);
+}
+
+/* Maps the MSI-X table (design record 04, section 3), or at a re-arm maps
+ * it again when the function's BAR has another address; the old mapping is
+ * given up only when the new one is there. Configuration reads only.
+ * Returns a status. */
 static ULONG MsgIrqpMapTable(const MSGIRQP_IO *Io, MSGIRQP_CONN *C, ULONG Cap,
                              USHORT Control)
 {
-    ULONG tbl;
-    ULONG bir;
-    ULONG bar;
-    ULONG barHi;
     PHYSICAL_ADDRESS pa;
-    ULONG entries;
+    PVOID va;
+    ULONG low;
+    ULONG high;
+    ULONG entries = (Control & MSGIRQP_MSIX_SIZE_MASK) + 1UL;
+    ULONG status = MsgIrqpTableAt(Io, Cap, Control, MsgIrqpMapsHigh(), &low, &high);
 
-    if (!MsgIrqpRead32(Io, Cap + 4UL, &tbl)) {
-        return MSGIRQ_STATUS_CONFIG_ACCESS;
+    if (status != MSGIRQ_STATUS_OK) {
+        return status;
     }
-    bir = tbl & 7UL;
-    if (bir > 5) {
-        return MSGIRQ_STATUS_NO_MSI_CAP;
+    if (C->TableVa != NULL && low == C->Target.TableLow && high == C->Target.TableHigh) {
+        return MSGIRQ_STATUS_OK;
     }
-    if (!MsgIrqpRead32(Io, MSGIRQP_CFG_BAR0 + bir * 4UL, &bar)) {
-        return MSGIRQ_STATUS_CONFIG_ACCESS;
-    }
-    if (bar & 1UL) {
-        return MSGIRQ_STATUS_NO_MSI_CAP;        /* an I/O BAR */
-    }
-    barHi = 0;
-    if ((bar & 6UL) == 4UL) {                   /* 64-bit */
-        if (bir == 5 || !MsgIrqpRead32(Io, MSGIRQP_CFG_BAR0 + (bir + 1) * 4UL, &barHi)) {
-            return (bir == 5) ? MSGIRQ_STATUS_NO_MSI_CAP : MSGIRQ_STATUS_CONFIG_ACCESS;
-        }
-    }
-    pa.HighPart = (LONG)barHi;
-    pa.LowPart = (bar & ~0xFUL) + (tbl & ~7UL);
-    if ((bar & ~0xFUL) == 0 && barHi == 0) {
-        return MSGIRQ_STATUS_NO_MSI_CAP;
-    }
-    entries = (Control & MSGIRQP_MSIX_SIZE_MASK) + 1UL;
-    C->TableBytes = entries * MSGIRQP_MSIX_ENTRY_BYTES;
-    C->TableVa = MmMapIoSpace(pa, C->TableBytes, MmNonCached);
-    if (C->TableVa == NULL) {
+    pa.LowPart = low;
+    pa.HighPart = (LONG)high;
+    va = MmMapIoSpace(pa, entries * MSGIRQP_MSIX_ENTRY_BYTES, MmNonCached);
+    if (va == NULL) {
 #if defined(MSGIRQP_CALLS)
         MsgIrqpG.PubDetailKind = MSGIRQP_DETAIL_MAP;
-        MsgIrqpG.PubDetail = pa.LowPart;
+        MsgIrqpG.PubDetail = low;
 #endif
         return MSGIRQ_STATUS_NO_MEMORY;
     }
-    C->Target.Table = (volatile ULONG *)C->TableVa;
+    if (!MsgIrqpMapHolds(va, low, high, entries * MSGIRQP_MSIX_ENTRY_BYTES)) {
+        MSI4NT_TRACE(("msi4nt: this kernel cannot map %08lx%08lx\n", high, low));
+        MmUnmapIoSpace(va, entries * MSGIRQP_MSIX_ENTRY_BYTES);
+        return MSGIRQ_STATUS_NO_MSI_CAP;
+    }
+    if (C->TableVa != NULL) {
+        MSI4NT_TRACE(("msi4nt: the MSI-X table has moved: %08lx%08lx\n", high, low));
+        MmUnmapIoSpace(C->TableVa, C->TableBytes);
+    }
+    C->TableVa = va;
+    C->TableBytes = entries * MSGIRQP_MSIX_ENTRY_BYTES;
+    C->Target.Table = (volatile ULONG *)va;
     C->Target.TableEntries = entries;
+    C->Target.TableLow = low;
+    C->Target.TableHigh = high;
     return MSGIRQ_STATUS_OK;
 }
 
@@ -7400,12 +7711,13 @@ static ULONG MsgIrqpInitializeCall(const MSGIRQ_HOST *Host, PDRIVER_OBJECT Drive
     }
 #endif
     MsgIrqpG.NoneStatus = MSGIRQ_STATUS_HAL_UNSUPPORTED;
-    /* Resolve the claim's routines without changing any import floor. */
+    /* Resolve these and the claim's routines without changing any import floor. */
 #if defined(MSI4NT_CLASSIC_NT)
 #define MSGIRQP_ISA_LOOK(Module, Name) MsgIrqpClassicFind(MSGIRQP_MOD_##Module, Name)
 #else
 #define MSGIRQP_ISA_LOOK(Module, Name) MsgIrqpResolve(L##Name)
 #endif
+    MsgIrqpG.PhysicalAt = (LONGLONG (NTAPI *)(PVOID))MSGIRQP_ISA_LOOK(KERNEL, "MmGetPhysicalAddress");
     MsgIrqpG.IsaReport = (MSGIRQP_REPORT_DETECTION)MSGIRQP_ISA_LOOK(KERNEL, "IoReportResourceForDetection");
     MsgIrqpG.IsaReportUsage = NULL;
     if (MsgIrqpG.IsaReport == NULL &&
@@ -7426,6 +7738,20 @@ static ULONG MsgIrqpInitializeCall(const MSGIRQ_HOST *Host, PDRIVER_OBJECT Drive
     MsgIrqpG.IsaEnumKey = (MSGIRQP_ENUM_KEY)MSGIRQP_ISA_LOOK(KERNEL, "ZwEnumerateKey");
     MsgIrqpG.IsaQueryValue = (MSGIRQP_QUERY_VALUE)MSGIRQP_ISA_LOOK(KERNEL, "ZwQueryValueKey");
     MsgIrqpG.IsaClose = (MSGIRQP_CLOSE)MSGIRQP_ISA_LOOK(KERNEL, "ZwClose");
+#if defined(MSI4NT_X86)
+    /* Also where a WDM layer answers the later reporter's name: it may
+     * pass the report on to the old one. */
+    MsgIrqpG.IsaEnumValue = NULL;
+    if (
+#if defined(MSI4NT_CLASSIC_NT)
+        !MsgIrqpG.ClassicHaveVersion || MsgIrqpG.ClassicMajor < 5
+#else
+        system == MSGIRQP_CLASS4_CLASS
+#endif
+        ) {
+        MsgIrqpG.IsaEnumValue = (MSGIRQP_ENUM_KEY)MSGIRQP_ISA_LOOK(KERNEL, "ZwEnumerateValueKey");
+    }
+#endif
     MsgIrqpG.IsaProcess = (MSGIRQP_CURRENT_PROCESS)MSGIRQP_ISA_LOOK(KERNEL, "IoGetCurrentProcess");
     MsgIrqpG.IsaSystemProcess = (PEPROCESS *)MSGIRQP_ISA_LOOK(KERNEL, "PsInitialSystemProcess");
 #if defined(MSI4NT_CALLER_AFFINITY)
@@ -7748,6 +8074,37 @@ static ULONG MsgIrqpPicAdmit(ULONG Vector, ULONG Irql)
     return MsgIrqpPicApicOk(&a, Vector);
 }
 
+/* Is the local APIC at a re-arm still as the PIC-mode connect found it fit
+ * (MsgIrqpPicApicOk)? On a PIC-mode HAL nobody else sets it again after
+ * firmware changed it, and a message would be lost. A message of the
+ * vector's own that is pending is no reason. With MSI4NT_PIC_ENABLE the
+ * library, which may have enabled the local APIC at its start, enables one
+ * that is off once more. One processor; PASSIVE_LEVEL. */
+static BOOLEAN MsgIrqpPicStill(ULONG Vector)
+{
+    MSGIRQP_PIC_APIC a;
+    ULONG why;
+    ULONG svr = MsgIrqpApicRead(MSGIRQP_APIC_SVR);
+
+    if (svr == 0xFFFFFFFFUL) {
+        return FALSE;                                   /* nothing answers there */
+    }
+    if ((svr & 0x100UL) == 0) {
+#if defined(MSI4NT_PIC_ENABLE)
+        ULONG ver = MsgIrqpApicRead(MSGIRQP_APIC_VERSION);
+
+        if (ver == 0 || ver == 0xFFFFFFFFUL || !MsgIrqpPicEnable(ver)) {
+            return FALSE;
+        }
+#else
+        return FALSE;
+#endif
+    }
+    MsgIrqpPicReadApic(&a);
+    why = MsgIrqpPicApicOk(&a, Vector);
+    return (BOOLEAN)(why == MSGIRQP_PIC_OK || why == MSGIRQP_PIC_PENDING);
+}
+
 /* Section 6: after the drain, the vector neither requested nor in service
  * in the local APIC; a message the HAL dismissed is dispatched again when
  * the IRQL falls, so the look is repeated after a pause a few times; a
@@ -7999,6 +8356,10 @@ static ULONG MsgIrqpConnectFake(const MSGIRQ_CONNECT_PARAMS *P, PMSGIRQ_MESSAGE_
     target.Table = NULL;
     target.TableEntries = 0;
     target.PmCap = caps.PmOffset;
+    target.Id = caps.Id;
+    target.Other = (type == MSGIRQ_MESSAGE_MSIX) ? caps.MsiOffset : caps.MsixOffset;
+    target.TableLow = 0;
+    target.TableHigh = 0;
     c->Target = target;
     /* The route copy inside c is what the device I/O uses from here on. */
     MsgIrqpIoFor(&c->Route, &io);
@@ -8572,6 +8933,11 @@ ULONG MsgIrqConnect(const MSGIRQ_CONNECT_PARAMS *Params, PMSGIRQ_MESSAGE_INFO *I
         MSGIRQP_EV_EARLY(MSGIRQ_CALL_CONNECT, MSGIRQ_STATUS_INVALID_PARAMETER);
         return MSGIRQ_STATUS_INVALID_PARAMETER;
     }
+    /* Before any other field: another Version may be a shorter structure. */
+    if (Params->Version != MSGIRQ_CONNECT_MESSAGE_BASED) {
+        MSGIRQP_EV_EARLY(MSGIRQ_CALL_CONNECT, MSGIRQ_STATUS_VERSION);
+        return MSGIRQ_STATUS_VERSION;
+    }
 #if defined(MSGIRQP_CALLS)
     if (MsgIrqpPubFunction(Params->MessageBased.Bus, Params->MessageBased.Dev,
                            Params->MessageBased.Func)) {
@@ -8644,9 +9010,6 @@ static ULONG MsgIrqpConnectCall(const MSGIRQ_CONNECT_PARAMS *Params, PMSGIRQ_MES
     ULONG flags = Params->MessageBased.Flags;
     MSGIRQP_CONNECT_RUN run;
 
-    if (Params->Version != MSGIRQ_CONNECT_MESSAGE_BASED) {
-        return MSGIRQ_STATUS_VERSION;
-    }
     type = Params->MessageBased.MessageType;
     if (type > MSGIRQ_MESSAGE_MSIX || Params->MessageBased.MessagesWanted == 0 ||
         !MsgIrqpConnectFlagsOk(Params->MessageBased.Flags)) {
@@ -8883,9 +9246,11 @@ done:
 #if defined(MSGIRQP_CALLS)
 #define MSGIRQP_ROUTE_CHANGED MSGIRQP_HAL_CHANGED
 #define MSGIRQP_ROUTE_IDT     MSGIRQP_HAL_IDT
+#define MSGIRQP_ROUTE_APIC    MSGIRQP_HAL_APIC
 #else
 #define MSGIRQP_ROUTE_CHANGED 1
 #define MSGIRQP_ROUTE_IDT     2
+#define MSGIRQP_ROUTE_APIC    3
 #endif
 
 ULONG MsgIrqReArm(PMSGIRQ_MESSAGE_INFO Info)
@@ -8948,6 +9313,12 @@ ULONG MsgIrqReArm(PMSGIRQ_MESSAGE_INFO Info)
         MSI4NT_TRACE(("msi4nt: re-arm: the claim's line is no longer what the HAL gives\n"));
         routeDetail = MSGIRQP_ROUTE_CHANGED;
     }
+#if MSGIRQP_PIC
+    if (routeDetail == 0 && c->Tramp != NULL && c->Tramp->Pic && !MsgIrqpPicStill(c->Vector)) {
+        MSI4NT_TRACE(("msi4nt: re-arm: the local APIC is off or no longer fit\n"));
+        routeDetail = MSGIRQP_ROUTE_APIC;
+    }
+#endif
 #if defined(MSI4NT_X86)
     if (routeDetail == 0 && c->Interrupt != NULL) {
         ULONG gate = MsgIrqpIdtGate(c->Vector, c->Interrupt, c->Cpu);
@@ -8972,7 +9343,13 @@ ULONG MsgIrqReArm(PMSGIRQ_MESSAGE_INFO Info)
         status = MsgIrqpReArmRefuse(&io, &c->Target);
         goto done;
     }
-    status = MsgIrqpArm(&io, &c->Target, MsgIrqpAddress(apicId), MsgIrqpData(c->Vector));
+    if (c->Target.Type == MSGIRQ_MESSAGE_MSIX &&
+        (!MsgIrqpSameFunction(&io, &c->Target) || !MsgIrqpTableDecodes(&io, &c->Target) ||
+         MsgIrqpMapTable(&io, c, c->Target.Cap, c->Target.Control) != MSGIRQ_STATUS_OK)) {
+        status = MSGIRQP_STATUS_UNREACHED;              /* the table not found: nothing written */
+    } else {
+        status = MsgIrqpArm(&io, &c->Target, MsgIrqpAddress(apicId), MsgIrqpData(c->Vector));
+    }
     if (status == MSGIRQ_STATUS_OK) {
         c->Info->MessageInfo[0].MessageAddress = MsgIrqpAddress(apicId);
     } else if (status == MSGIRQP_STATUS_UNREACHED) {
@@ -9067,9 +9444,21 @@ MSI4NT_C_ASSERT(isa_req_head, MSI4NT_OFFSET(IO_RESOURCE_REQUIREMENTS_LIST, Alter
 static PUCHAR MsgIrqpMapPhys(ULONGLONG Pa, ULONG Bytes)
 {
     PHYSICAL_ADDRESS a;
+    PHYSICAL_ADDRESS last;
+    PUCHAR m;
 
     a.QuadPart = (LONGLONG)Pa;
-    return (PUCHAR)MmMapIoSpace(a, Bytes, MmCached);
+    last.QuadPart = (LONGLONG)(Pa + (Bytes - 1UL));
+    if ((ULONG)last.HighPart < (ULONG)a.HighPart ||
+        (last.HighPart != 0 && (ULONG)last.HighPart > MsgIrqpMapsHigh())) {
+        return NULL;                                    /* other memory would be mapped */
+    }
+    m = (PUCHAR)MmMapIoSpace(a, Bytes, MmCached);
+    if (m != NULL && !MsgIrqpMapHolds(m, a.LowPart, (ULONG)a.HighPart, Bytes)) {
+        MmUnmapIoSpace(m, Bytes);
+        return NULL;
+    }
+    return m;
 }
 
 /* Finds the RSDP in [Pa, Pa + Bytes) (ACPI 5.2.5.1): 16-byte aligned,
@@ -9605,6 +9994,194 @@ static BOOLEAN MsgIrqpIsaRegistry(MSGIRQP_ISA_PICK *K, MSGIRQP_HIGH *H)
     return TRUE;
 }
 
+#if defined(MSI4NT_X86)
+/* Which of the IRQs in Want a translated CM_RESOURCE_LIST gives to someone:
+ * the same vector, at the same IRQL, on a processor both name. The claim's
+ * own report is exclusive, so a shared entry stands in its way as well. A
+ * list that is cut short names none. */
+static ULONG MsgIrqpTakenCm(const UCHAR *Data, ULONG Bytes, const MSGIRQP_ISA_PICK *K, ULONG Want)
+{
+    const CM_PARTIAL_RESOURCE_DESCRIPTOR *d;
+    ULONG head = (ULONG)FIELD_OFFSET(CM_FULL_RESOURCE_DESCRIPTOR,
+                                     PartialResourceList.PartialDescriptors);
+    ULONG taken = 0;
+    ULONG count;
+    ULONG off;
+    ULONG n;
+    ULONG k;
+    ULONG j;
+    ULONG irq;
+    ULONG iface;
+
+    if (Bytes < 4) {
+        return 0;
+    }
+    count = MsgIrqpLe32(Data);
+    off = 4;
+    for (k = 0; k < count; k++) {
+        if (Bytes - off < head) {
+            return 0;
+        }
+        n = ((const CM_FULL_RESOURCE_DESCRIPTOR *)(Data + off))->PartialResourceList.Count;
+        iface = (ULONG)((const MSGIRQP_FULL_HEAD *)(Data + off))->InterfaceType;
+        off += head;
+        for (j = 0; j < n; j++) {
+            if (Bytes - off < sizeof(CM_PARTIAL_RESOURCE_DESCRIPTOR)) {
+                return 0;
+            }
+            d = (const CM_PARTIAL_RESOURCE_DESCRIPTOR *)(Data + off);
+            off += sizeof(CM_PARTIAL_RESOURCE_DESCRIPTOR);
+            if (d->Type == CmResourceTypeDeviceSpecific) {
+                if (d->u.DeviceSpecificData.DataSize > Bytes - off) {
+                    return 0;
+                }
+                off += d->u.DeviceSpecificData.DataSize;
+            } else if (d->Type == CmResourceTypeInterrupt && iface != (ULONG)Internal) {
+                for (irq = 0; irq < 16; irq++) {
+                    if ((Want & (1UL << irq)) != 0 && d->u.Interrupt.Vector == K->Vector[irq] &&
+                        d->u.Interrupt.Level == (ULONG)K->Irql[irq] &&
+                        (d->u.Interrupt.Affinity & K->Affinity[irq]) != 0) {
+                        taken |= 1UL << irq;
+                    }
+                }
+            }
+        }
+    }
+    return taken;
+}
+
+/* The last part of a path, without regard to case: is it Name? */
+static BOOLEAN MsgIrqpLastPart(const WCHAR *Path, ULONG PathChars, const WCHAR *Name, ULONG NameChars)
+{
+    ULONG k;
+    WCHAR a;
+    WCHAR b;
+
+    if (Path == NULL || NameChars == 0 || PathChars < NameChars ||
+        (PathChars > NameChars && Path[PathChars - NameChars - 1] != L'\\')) {
+        return FALSE;
+    }
+    for (k = 0; k < NameChars; k++) {
+        a = Path[PathChars - NameChars + k];
+        b = Name[k];
+        if (a >= L'a' && a <= L'z') {
+            a = (WCHAR)(a - 32);
+        }
+        if (b >= L'a' && b <= L'z') {
+            b = (WCHAR)(b - 32);
+        }
+        if (a != b) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+/* The ".Translated" lists of one driver's key of the resource map. A value
+ * that cannot be read whole names nothing. */
+static ULONG MsgIrqpTakenKey(HANDLE Key, PUCHAR Buf, const MSGIRQP_ISA_PICK *K, ULONG Want)
+{
+    PKEY_VALUE_FULL_INFORMATION v = (PKEY_VALUE_FULL_INFORMATION)Buf;
+    ULONG head = (ULONG)FIELD_OFFSET(KEY_VALUE_FULL_INFORMATION, Name);
+    ULONG taken = 0;
+    ULONG got;
+    ULONG k;
+    NTSTATUS ns;
+
+    for (k = 0; k < MSGIRQP_REG_MAX_KEYS; k++) {
+        got = 0;
+        ns = MsgIrqpG.IsaEnumValue(Key, k, KeyValueFullInformation, v, MSGIRQP_REG_VALUE_BYTES, &got);
+        if (ns == STATUS_NO_MORE_ENTRIES) {
+            break;
+        }
+        if (ns != STATUS_SUCCESS || v->Type != REG_RESOURCE_LIST ||
+            v->NameLength > MSGIRQP_REG_VALUE_BYTES - head ||
+            v->DataOffset < head || v->DataOffset > MSGIRQP_REG_VALUE_BYTES ||
+            v->DataLength > MSGIRQP_REG_VALUE_BYTES - v->DataOffset ||
+            v->NameLength < 11 * sizeof(WCHAR) ||
+            !MsgIrqpLastPart(v->Name + v->NameLength / sizeof(WCHAR) - 11, 11, L".Translated", 11)) {
+            continue;
+        }
+        taken |= MsgIrqpTakenCm(Buf + v->DataOffset, v->DataLength, K, Want);
+    }
+    return taken;
+}
+
+/* Which of the IRQs in Want other drivers hold by the resource map
+ * (HARDWARE\RESOURCEMAP\<class>\<driver>; design record 05, section 2.2,
+ * step 5). NT 3.1 to 4.0 only: their reporter writes a resource-conflict
+ * error to the System log for each taken line it is asked for. The answer
+ * only spares that question; it never allows a line. An entry can still
+ * appear: when another driver takes the line between this look and the
+ * report, and in the claim's second round. The claims this copy holds for
+ * other devices count without the map; whatever else this driver reported is
+ * left to the reporter. Whatever cannot be read names nothing. */
+static ULONG MsgIrqpIsaTaken(PDRIVER_OBJECT Driver, const MSGIRQP_ISA_PICK *K, ULONG Want)
+{
+    static const WCHAR map[] = L"\\Registry\\Machine\\HARDWARE\\RESOURCEMAP";
+    PKEY_BASIC_INFORMATION b;
+    PUCHAR name;
+    PUCHAR buf;
+    MSGIRQP_ISA *own;
+    HANDLE root;
+    HANDLE k1;
+    HANDLE k2;
+    ULONG taken = 0;
+    ULONG i;
+    ULONG j;
+    NTSTATUS ns;
+
+    if (MsgIrqpG.IsaEnumValue == NULL || Want == 0) {
+        return 0;
+    }
+    for (own = MsgIrqpG.IsaList; own != NULL; own = own->Next) {
+        if (own->Irq < 16) {
+            taken |= Want & (1UL << own->Irq);
+        }
+    }
+    name = (PUCHAR)MsgIrqpAlloc(MSGIRQP_REG_NAME_BYTES);
+    buf = (PUCHAR)MsgIrqpAlloc(MSGIRQP_REG_VALUE_BYTES);
+    if (name != NULL && buf != NULL &&
+        NT_SUCCESS(MsgIrqpRegOpen(NULL, map, sizeof(map) - sizeof(WCHAR), &root))) {
+        b = (PKEY_BASIC_INFORMATION)name;
+        for (i = 0; i < MSGIRQP_REG_MAX_KEYS; i++) {
+            ns = MsgIrqpRegChild(root, i, name, &k1);
+            if (ns == STATUS_NO_MORE_ENTRIES) {
+                break;
+            }
+            if (!NT_SUCCESS(ns)) {
+                continue;
+            }
+            for (j = 0; j < MSGIRQP_REG_MAX_KEYS; j++) {
+                ns = MsgIrqpRegChild(k1, j, name, &k2);
+                if (ns == STATUS_NO_MORE_ENTRIES) {
+                    break;
+                }
+                if (!NT_SUCCESS(ns)) {
+                    continue;
+                }
+                if (Driver == NULL ||
+                    !MsgIrqpLastPart(Driver->DriverName.Buffer, Driver->DriverName.Length / sizeof(WCHAR),
+                                     b->Name, b->NameLength / sizeof(WCHAR))) {
+                    taken |= MsgIrqpTakenKey(k2, buf, K, Want);
+                }
+                MsgIrqpG.IsaClose(k2);
+            }
+            MsgIrqpG.IsaClose(k1);
+        }
+        MsgIrqpG.IsaClose(root);
+    }
+    if (name != NULL) {
+        MsgIrqpFree(name);
+    }
+    if (buf != NULL) {
+        MsgIrqpFree(buf);
+    }
+    MSI4NT_TRACE(("msi4nt: isa wanted %04lx, taken by the resource map %04lx\n", Want, taken));
+    return taken;
+}
+#endif
+
 /* Reads every source and gives each IRQ its first reason (section 2.3).
  * With the upper pool chosen (H not NULL) the same reading of the MADT
  * and the same registry walk fill H; a call for the upper pool alone
@@ -9655,7 +10232,7 @@ static BOOLEAN MsgIrqpIsaSources(MSGIRQP_ISA_PICK *K, BOOLEAN Override, ULONG Ex
 static BOOLEAN __stdcall MsgIrqpIsaListen(PKINTERRUPT Interrupt, PVOID Context)
 {
     UNREFERENCED_PARAMETER(Interrupt);
-    ((MSGIRQP_ISA *)Context)->Heard++;
+    MSGIRQP_COUNT(((MSGIRQP_ISA *)Context)->Heard);
     return TRUE;
 }
 
@@ -9792,6 +10369,7 @@ static ULONG MsgIrqpIsaListenOn(MSGIRQP_ISA *I, ULONG Number, ULONG Vector, KIRQ
     LARGE_INTEGER wait;
     NTSTATUS ns;
 
+    UNREFERENCED_PARAMETER(Number);                     /* but by the trace */
     I->Heard = 0;
     ns = MsgIrqpKConnect(&object, (PKSERVICE_ROUTINE)MsgIrqpIsaListen, I, NULL, Vector, Irql,
                          Irql, Latched, FALSE, Affinity);
@@ -10057,6 +10635,9 @@ static ULONG MsgIrqpIsaStep(PVOID Context)
     BOOLEAN kept;
     MSGIRQP_ISA *I;
     NTSTATUS ns;
+#if defined(MSI4NT_X86)
+    ULONG taken = 0;
+#endif
 
     /* Check each surviving translation before reporting any candidate. */
     for (k = 0; k < count; k++) {
@@ -10115,11 +10696,25 @@ static ULONG MsgIrqpIsaStep(PVOID Context)
     status = MSGIRQ_STATUS_NO_VECTORS;
     reported = FALSE;
     kept = FALSE;
+#if defined(MSI4NT_X86)
+    for (k = 0; k < count; k++) {
+        if (pick->Reason[order[k]] == MSGIRQ_ISA_NOT_TRIED) {
+            taken |= 1UL << order[k];
+        }
+    }
+    taken = MsgIrqpIsaTaken(I->Driver, pick, taken);
+    for (k = 0; k < 2 * count; k++) {                   /* two rounds: MsgIrqpIsaTurn */
+        irq = order[(k < count) ? k : k - count];
+        if (!MsgIrqpIsaTurn(pick, irq, taken, (BOOLEAN)(k >= count))) {
+            continue;
+        }
+#else
     for (k = 0; k < count; k++) {
         irq = order[k];
         if (pick->Reason[irq] != MSGIRQ_ISA_NOT_TRIED) {
             continue;
         }
+#endif
         ns = MsgIrqpIsaReport(I, irq, &conflict);
         MSI4NT_TRACE(("msi4nt: isa claim irq %lu status %08lx conflict %lu\n", irq, (ULONG)ns,
                       (ULONG)conflict));
@@ -10263,6 +10858,7 @@ static ULONG MsgIrqpHighWithdraw(PVOID Context, ULONG Input, ULONG *Detail)
     BOOLEAN conflict;
     NTSTATUS ns;
 
+    UNREFERENCED_PARAMETER(Input);                      /* but by the trace */
     ns = MsgIrqpIsaReport(run->Claim, MSGIRQP_ISA_RELEASE, &conflict);
     MSI4NT_TRACE(("msi4nt: high withdraw input %lu status %08lx\n", Input, (ULONG)ns));
     *Detail = (ULONG)ns;

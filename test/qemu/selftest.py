@@ -826,7 +826,7 @@ check("the trace's events: hexadecimal and decimal vectors, the EOI register alo
       m.apic_events('apic_deliver_irq vector 0xb2\n' + AP_V + AP_TPR + AP_E + AP_ICR + AP_LOC, 0xb2) == ['V', 'V', 'E', 'O', 'O'])
 
 S = tempfile.mkdtemp()
-for sub, names in (('samples', ('msginfo.exe', 'msginfod.sys', 'msgping.exe', 'msgsmpl.sys', 'msgsmpl.inf')),
+for sub, names in (('samples', ('msginfo.exe', 'msginfod.sys', 'msgping.exe', 'msgsmpl.sys', 'msgsmpl.inf', 'msi4hlpr.sys')),
                    ('msgtest', ('msginst.exe', 'msgtesta.sys'))):
     os.makedirs(os.path.join(S, 'out', sub, 'x86'))
     for n in names:

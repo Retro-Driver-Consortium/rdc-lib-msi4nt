@@ -183,6 +183,7 @@ static const char *msilog_nt_hal(unsigned long r)
     case 5: return "the IDT gate leads elsewhere";
     case 6: return "the claim's line is no longer the HAL's";
     case 7: return "the library's thread could not be created";
+    case 9: return "the local APIC is off or changed";
     }
     return "HAL reason";
 }

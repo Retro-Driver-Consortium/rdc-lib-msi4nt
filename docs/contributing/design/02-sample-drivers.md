@@ -376,7 +376,11 @@ built; the differences are named.
     nothing stays loaded between runs, so nothing has to be found
     running and trusted; and `/remove` stops and deletes at once, with
     no restart. A stop that fails is reported and the run refused.
-    Until then the paragraphs above are what is built.
+    **This is what is built** (the header has the call); the paragraphs
+    above are the form before it. Since 1.1.2 the x86 image is linked
+    without the WDM mark (`/driver`, not `/driver:wdm`): XP answered a
+    stop of a service whose image has it with error 1052, so the driver
+    stayed loaded there after every run.
   - Its two calls only read: the mode (`MsgIrqInitialize`,
     `MsgIrqGetMode`), and a bounded scan of PCI configuration space
     through `HalGetBusDataByOffset` (buses until the HAL reports none,

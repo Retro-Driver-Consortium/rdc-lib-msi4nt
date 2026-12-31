@@ -724,7 +724,9 @@ def stage(img, loc, image, wdir, prep, token='none'):
             f.write(read(os.path.join(g, n)))
     arch = img['base ' + s['base']].get('arch', 'x86')
     out = loc['local'].get('out', os.path.join(TREE, 'out'))
-    for n in ('msginfo.exe', 'msginfod.sys', 'msgping.exe', 'msgsmpl.sys', 'msgsmpl.inf'):
+    # msgsmpl.inf installs the helper as well on x86
+    for n in ('msginfo.exe', 'msginfod.sys', 'msgping.exe', 'msgsmpl.sys', 'msgsmpl.inf') + (
+            ('msi4hlpr.sys',) if arch == 'x86' else ()):
         shutil.copy(os.path.join(out, 'samples', arch, n), x)
     shutil.copy(os.path.join(out, 'msgtest', arch, 'msginst.exe'), x)
     for item in s.get('stage', '').split():

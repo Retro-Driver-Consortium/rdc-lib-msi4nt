@@ -21,8 +21,8 @@ if "%~1"=="" (
         echo WARNING: Release checks skipped: the source is outside a Git checkout.
         goto host_tests
     )
-    git -C "%ROOT%" show-ref --verify --quiet refs/tags/v1.1.1 2>nul || (
-        echo WARNING: Release checks skipped: Git or the local v1.1.1 tag is unavailable.
+    git -C "%ROOT%" show-ref --verify --quiet refs/tags/v1.1.2 2>nul || (
+        echo WARNING: Release checks skipped: Git or the local v1.1.2 tag is unavailable.
         goto host_tests
     )
     python "%ROOT%\test\release\verify-release.py" --rebuild || exit /b 1

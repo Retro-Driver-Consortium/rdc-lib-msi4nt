@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
 
-"""Verify the msi4nt 1.1.1 package in a checkout and optionally in a ZIP."""
+"""Verify the msi4nt 1.1.2 package in a checkout and optionally in a ZIP."""
 
 import argparse
 from datetime import datetime
@@ -14,7 +14,10 @@ from zipfile import BadZipFile, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "1.1.1"
+VERSION = "1.1.2"
+# The date of the package: in readme.txt, and every entry's in the ZIP. Not the
+# tag's, so that the ZIP can be made, and its checksum recorded, before the tag.
+RELEASED = "2026-12-31T22:00:00+08:00"
 TAG = f"refs/tags/v{VERSION}"
 RELEASE = f"releases/{VERSION}"
 ARCHIVE = f"msi4nt-{VERSION}.zip"
@@ -38,13 +41,7 @@ def require(condition, message):
 
 def verify_tree():
     commit = git("rev-parse", "--verify", f"{TAG}^{{commit}}").decode("ascii").strip()
-    tag_date = git("for-each-ref", "--format=%(taggerdate:iso-strict)", TAG)
-    require(tag_date.strip(), f"An annotated {TAG} is required")
-    timestamp = tag_date.decode("ascii").strip()
-    # Python 3.7 requires a numeric offset in fromisoformat.
-    if timestamp.endswith("Z"):
-        timestamp = timestamp[:-1] + "+00:00"
-    released = datetime.fromisoformat(timestamp)
+    released = datetime.fromisoformat(RELEASED)
 
     folder = ROOT / RELEASE
     paths = {path.relative_to(folder).as_posix() + ("/" if path.is_dir() else "")
@@ -86,7 +83,7 @@ def verify_tree():
             "Unexpected sample INF DriverVer")
     require(b"msi4nt 1 (c) 2026 Yeo Kheng Meng" in files["sample/msgdemo.sys"],
             "Sample driver signature is missing")
-    require(b"RDC MSI4NT Monitor 1.1.1" in files["sample/M4NMON.EXE"],
+    require(b"RDC MSI4NT Monitor 1.1.2" in files["sample/M4NMON.EXE"],
             "Sample Monitor title is missing")
     checksum = (ROOT / ARCHIVE_CHECKSUM).read_bytes()
     require(checksum == git("cat-file", "blob", f"{commit}:{ARCHIVE_CHECKSUM}"),
@@ -96,9 +93,8 @@ def verify_tree():
 
 def build_zip(tree, released):
     # Git stores both local DOS time and the UTC epoch in the ZIP.
-    # POSIX TZ uses the opposite sign from the tag's numeric UTC offset.
+    # POSIX TZ uses the opposite sign from the numeric UTC offset.
     offset = released.strftime("%z")
-    require(offset, f"Release tag {TAG} timestamp must include a UTC offset")
     sign = "-" if offset[0] == "+" else "+"
     env = dict(os.environ, TZ=f"XXX{sign}{offset[1:3]}:{offset[3:]}")
     return git("-c", "core.autocrlf=false", "archive", "--format=zip",

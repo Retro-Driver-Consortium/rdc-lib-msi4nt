@@ -214,6 +214,7 @@ static const char *nt_hal_text(unsigned long r)
     case 5:  return "the IDT gate of the vector leads elsewhere";
     case 6:  return "the claim's line is no longer what the HAL gives";
     case 7:  return "the library's thread could not be created";
+    case 9:  return "the local APIC is off or has changed since the connect";
     default: return "a reason unknown to this monitor";
     }
 }
@@ -701,11 +702,11 @@ static void layout(void)
     MoveWindow(g_connLbl, m, top, 90, 16, TRUE);
     MoveWindow(g_coreInfo, m + 92, top, w - 92, 28, TRUE);  /* two lines */
     top += 30;
-    rest = h - top - m - 54 - 2;
+    rest = h - top - m - 67 - 2;
     if (rest < 80)
         rest = 80;
     MoveWindow(g_connList, m, top, w, rest, TRUE);
-    MoveWindow(g_detail2, m, top + rest + 2, w, 54, TRUE);  /* four lines */
+    MoveWindow(g_detail2, m, top + rest + 2, w, 67, TRUE);  /* five lines: a 64-bit copy's address is long */
 }
 
 /* The selected row (else the first) in full, under the list: the text to

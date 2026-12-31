@@ -459,7 +459,9 @@ PIC-mode path (`MSGSMPL_PIC`), `msgping` and `msgping /own` as the cell
 `FEE00000h`, data `003Ah`, 1000 of 1000, disconnect OK, `RESULT PASS`**,
 where the build without the path is refused (`HAL_UNSUPPORTED`, record 01,
 section 7.8). The expected file (`expected/nt4-halpc-msgsmplp.txt`) was
-made from one run and matched by a second. NT 4.0 is not one of Phase
+made from one run and matched by a second (it left the tree with 1.1.2:
+today the one classic image `msgsmpl` takes this path itself, and its cell
+covers it). NT 4.0 is not one of Phase
 14's systems: the reading says that the path is not peculiar to NT 3.x.
 
 **NT 3.5's INTx fallback** (the sample, not the library): on NT 3.5

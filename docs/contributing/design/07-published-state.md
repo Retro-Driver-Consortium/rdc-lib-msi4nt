@@ -249,6 +249,11 @@ detail; a reader that does not know them shows the number. Reason 7
 (2026-11-17) is `InitReason`'s alone and is **not a judgement of the
 HAL**: the probe passed and the library's thread could not be created
 (record 01, section 11.6); the field has been wider than its name since.
+Reason 9 (1.1.2): at a re-arm in PIC mode the local APIC is off, or no
+longer as the connect found it fit (record 04, section 6).
+A connect with a `Version` the header does not know is not published under
+a function since 1.1.2, because no other field is read: the history has it
+as a refusal of the copy.
 
 - **`InitReason`** (the copy's, set once in `MsgIrqInitialize`): every
   path of the probe that leaves the mode `MSGIRQ_MODE_NONE` on 2000 / XP

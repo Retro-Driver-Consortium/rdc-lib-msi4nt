@@ -226,7 +226,8 @@ writes none in version 1); 8 which step (likewise).
 the snapshot's detail): 5, the IDT gate of the line's vector does not
 lead to the interrupt object just connected (x86); 6, the claim's line
 is no longer what the HAL gives (record 05 section 2.4). Until now both
-refusals returned `HAL_UNSUPPORTED` with no detail.
+refusals returned `HAL_UNSUPPORTED` with no detail. 9 came with 1.1.2
+(record 07 section 6).
 
 **The agreement checks** (CONNECT's `Checks`, bits): 0 the IDT gate was
 confirmed to lead to the object (x86; also set when a shared claim's

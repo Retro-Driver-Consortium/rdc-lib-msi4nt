@@ -90,7 +90,9 @@ Everything else comes from the client:
   `PsTerminateSystemThread`, `ObfReferenceObject`,
   `ObfDereferenceObject`, `ZwClose` and on x86 `KeGetCurrentThread`
   ([01](01-fake-irq.md), section 11.8; called through pointers of the
-  kit's own conventions, the `Obf` pair fast-call on x86), and, only in
+  kit's own conventions, the `Obf` pair fast-call on x86), also for
+  `MmGetPhysicalAddress` ([04](04-msi-programming.md), section 3; when it
+  is not answered, only addresses above 4 GB are refused), and, only in
   a `MSI4NT_CALLER_AFFINITY` build, for `KeSetSystemAffinityThread` and
   `KeRevertToUserAffinityThread` alone; the
   native path, when compiled in, for `IoConnectInterruptEx` and
@@ -123,7 +125,10 @@ Everything else comes from the client:
   during initialization ([record 15](15-one-classic-image.md)). The event
   history of [design record 08](08-event-history.md) asks, on x86, for
   `KeQueryInterruptTime` (amd64 reads it without a call), optional:
-  without it the events carry no time stamps. They are not part of the
+  without it the events carry no time stamps. On NT 3.1 to 4.0 an ISA
+  claim asks for `ZwEnumerateValueKey`, optional: without it a claim can
+  leave resource-conflict errors in the System log
+  ([05](05-extra-interrupt.md), section 2.2). They are not part of the
   import set.
 
 ## 3. The client's table

@@ -26,7 +26,7 @@
 
 #include "resolve.h"
 
-#define GD_TAG 'dGsM'
+#define GD_TAG 0x6447734DUL             /* 'dGsM': a number, since GCC warns of four characters */
 
 typedef struct _GD_EXT {
     PDEVICE_OBJECT Self, Lower, Pdo;
@@ -229,7 +229,7 @@ static BOOLEAN __stdcall GdIsr(PKINTERRUPT Interrupt, PVOID Context, ULONG Messa
     return TRUE;
 }
 
-static VOID GdDpc(PKDPC Dpc, PVOID Context, PVOID A1, PVOID A2)
+static VOID NTAPI GdDpc(PKDPC Dpc, PVOID Context, PVOID A1, PVOID A2)
 {
     GD_EXT *x = (GD_EXT *)Context;
 
@@ -269,13 +269,13 @@ static VOID GdFlushDpcs(VOID)
     KeRevertToUserAffinityThread();         /* no system affinity left for msi4nt */
 }
 
-static BOOLEAN GdOpenGate(PVOID Context)
+static BOOLEAN NTAPI GdOpenGate(PVOID Context)
 {
     ((GD_EXT *)Context)->Open = TRUE;
     return TRUE;
 }
 
-static BOOLEAN GdShutGate(PVOID Context)
+static BOOLEAN NTAPI GdShutGate(PVOID Context)
 {
     ((GD_EXT *)Context)->Open = FALSE;
     return TRUE;
@@ -487,7 +487,7 @@ static ULONG GdConnect(GD_EXT *x)
 
 /* guide-begin rearm */
 /* The return to D0, from a work item (PASSIVE_LEVEL), the D0 IRP held. */
-static VOID GdD0Work(PDEVICE_OBJECT Fdo, PVOID Context)
+static VOID NTAPI GdD0Work(PDEVICE_OBJECT Fdo, PVOID Context)
 {
     GD_EXT *x = (GD_EXT *)Context;
     PIRP irp = x->D0Irp;
@@ -519,7 +519,7 @@ static VOID GdD0Work(PDEVICE_OBJECT Fdo, PVOID Context)
     IoReleaseRemoveLock(&x->RemoveLock, irp);
 }
 
-static NTSTATUS GdD0Done(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
+static NTSTATUS NTAPI GdD0Done(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 {
     GD_EXT *x = (GD_EXT *)Context;
 
@@ -538,8 +538,8 @@ static NTSTATUS GdD0Done(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 /* The driver is its device's power policy owner: each system set-power
    IRP, once the lower drivers have it, becomes a device set-power (D0 for
    the working state, else D3). */
-static VOID GdDevDone(PDEVICE_OBJECT Fdo, UCHAR Minor, POWER_STATE State, PVOID Context,
-                      PIO_STATUS_BLOCK Io)
+static VOID NTAPI GdDevDone(PDEVICE_OBJECT Fdo, UCHAR Minor, POWER_STATE State, PVOID Context,
+                            PIO_STATUS_BLOCK Io)
 {
     PIRP s = (PIRP)Context;
     GD_EXT *x = (GD_EXT *)s->Tail.Overlay.DriverContext[0];
@@ -553,7 +553,7 @@ static VOID GdDevDone(PDEVICE_OBJECT Fdo, UCHAR Minor, POWER_STATE State, PVOID 
     IoReleaseRemoveLock(&x->RemoveLock, s);
 }
 
-static NTSTATUS GdSysDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
+static NTSTATUS NTAPI GdSysDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 {
     GD_EXT *x = (GD_EXT *)Context;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -580,7 +580,7 @@ static NTSTATUS GdSysDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 
 /* guide-begin power */
 /* DO_POWER_PAGABLE is set, so power IRPs come at PASSIVE_LEVEL. */
-static NTSTATUS GdPower(PDEVICE_OBJECT Fdo, PIRP Irp)
+static NTSTATUS NTAPI GdPower(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     GD_EXT *x = (GD_EXT *)Fdo->DeviceExtension;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -627,7 +627,7 @@ static NTSTATUS GdPower(PDEVICE_OBJECT Fdo, PIRP Irp)
 
 /* ---- Plug and Play -------------------------------------------------------- */
 
-static NTSTATUS GdDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
+static NTSTATUS NTAPI GdDone(PDEVICE_OBJECT Fdo, PIRP Irp, PVOID Context)
 {
     UNREFERENCED_PARAMETER(Fdo);
     UNREFERENCED_PARAMETER(Irp);
@@ -734,7 +734,7 @@ static NTSTATUS GdStart(GD_EXT *x, PIRP Irp)
 /* guide-end start */
 
 /* guide-begin pnp */
-static NTSTATUS GdPnp(PDEVICE_OBJECT Fdo, PIRP Irp)
+static NTSTATUS NTAPI GdPnp(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     GD_EXT *x = (GD_EXT *)Fdo->DeviceExtension;
     PIO_STACK_LOCATION sp = IoGetCurrentIrpStackLocation(Irp);
@@ -851,7 +851,7 @@ static NTSTATUS GdPnp(PDEVICE_OBJECT Fdo, PIRP Irp)
 }
 /* guide-end pnp */
 
-static NTSTATUS GdPass(PDEVICE_OBJECT Fdo, PIRP Irp)
+static NTSTATUS NTAPI GdPass(PDEVICE_OBJECT Fdo, PIRP Irp)
 {
     GD_EXT *x = (GD_EXT *)Fdo->DeviceExtension;
 
@@ -859,7 +859,7 @@ static NTSTATUS GdPass(PDEVICE_OBJECT Fdo, PIRP Irp)
     return IoCallDriver(x->Lower, Irp);
 }
 
-static NTSTATUS GdAddDevice(PDRIVER_OBJECT Driver, PDEVICE_OBJECT Pdo)
+static NTSTATUS NTAPI GdAddDevice(PDRIVER_OBJECT Driver, PDEVICE_OBJECT Pdo)
 {
     PDEVICE_OBJECT fdo;
     GD_EXT *x;
@@ -897,13 +897,13 @@ static NTSTATUS GdAddDevice(PDRIVER_OBJECT Driver, PDEVICE_OBJECT Pdo)
 /* guide-begin entry */
 /* Reached only with every device gone and nothing kept: the copy holds
    nothing, and nothing of this driver can call the library any more. */
-static VOID GdUnload(PDRIVER_OBJECT Driver)
+static VOID NTAPI GdUnload(PDRIVER_OBJECT Driver)
 {
     UNREFERENCED_PARAMETER(Driver);
     (VOID)MsgIrqUninitialize();             /* last: gives back what MsgIrqInitialize kept */
 }
 
-NTSTATUS DriverEntry(PDRIVER_OBJECT Driver, PUNICODE_STRING RegistryPath)
+NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT Driver, PUNICODE_STRING RegistryPath)
 {
     UNICODE_STRING name;
     ULONG i;

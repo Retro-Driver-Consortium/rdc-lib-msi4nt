@@ -50,32 +50,20 @@ class ReleaseChecks(unittest.TestCase):
                     env["TZ"] = zone
                 self.check_verifier("--rebuild", env=env)
 
-    def test_tag_timestamp_offsets(self):
+    def test_date_is_the_packages(self):
+        # Whatever the tag's date: the verifier never asks for it.
         verifier = runpy.run_path(str(VERIFIER))
         verify_tree = verifier["verify_tree"]
-        build_zip = verifier["build_zip"]
         git = verifier["git"]
-        # The date of the readme.txt, which is the tag's own
-        day = verify_tree()[1].date().isoformat().encode("ascii")
 
-        def tag_date(timestamp):
-            def git_with_tag_date(*args, **kwargs):
-                if args[0] == "for-each-ref":
-                    return timestamp + b"\n"
-                return git(*args, **kwargs)
+        def git_without_tag_date(*args, **kwargs):
+            self.assertNotEqual(args[0], "for-each-ref")
+            return git(*args, **kwargs)
 
-            return patch.dict(verify_tree.__globals__, git=git_with_tag_date)
-
-        with tag_date(day + b"T22:30:00+00:00"):
+        with patch.dict(verify_tree.__globals__, git=git_without_tag_date):
             _, released, tree, _ = verify_tree()
-            utc_archive = build_zip(tree, released)
-        with tag_date(day + b"T22:30:00Z"):
-            _, released, tree, _ = verify_tree()
-            self.assertEqual(build_zip(tree, released), utc_archive)
-        with tag_date(day + b"T22:30:00"):
-            _, released, tree, _ = verify_tree()
-            with self.assertRaisesRegex(ValueError, "timestamp must include a UTC offset"):
-                build_zip(tree, released)
+            self.assertEqual(released.isoformat(), verifier["RELEASED"])
+            self.assertEqual(verifier["build_zip"](tree, released), self.archive)
 
     def test_trailing_bytes(self):
         with TemporaryDirectory() as temp:

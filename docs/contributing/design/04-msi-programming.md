@@ -29,7 +29,8 @@ return `MSGIRQ_STATUS_CONFIG_ACCESS` before any write (not
 MSI has ID `05h`, MSI-X `11h` and power management `01h`; only the first
 of each is used. Every
 read goes through the connection's configuration route
-([03](03-hosted-builds.md), section 3), within the first 256 bytes.
+([03](03-hosted-builds.md), section 3), within the first 256 bytes; an access past
+them fails, whatever the route.
 
 `MSGIRQ_MESSAGE_ANY` takes MSI when the function has it and MSI-X only when
 it has no MSI. The fake-IRQ path grants one message, for which MSI needs
@@ -112,9 +113,53 @@ table (16 bytes an entry, at most 32 KB) with `MmMapIoSpace`, uncached,
 before the exclusive connect ([01](01-fake-irq.md), section 2, step 4), and
 unmaps it at the disconnect. The PBA is never written and not mapped. A BIR above 5, an I/O
 BAR, or a BAR whose base reads 0 fails the connect with
-`MSGIRQ_STATUS_NO_MSI_CAP`, before any write. The client's own mapping of
+`MSGIRQ_STATUS_NO_MSI_CAP`, before any write. Since 1.1.2 the offset is
+added with its carry into the upper half, and the same status answers a
+table that ends past 4 GB behind a 32-bit BAR, or that lies above 4 GB on
+an x86 kernel without PAE, where `MmMapIoSpace` would map other memory. The client's own mapping of
 the same BAR is unaffected: two uncached mappings of one device page are
 coherent.
+
+**With PAE and on x64 there is a limit too.** A page table entry holds only so many
+bits of the address, and `MmMapIoSpace` does not say that it dropped the
+rest. The [published layouts](https://www.geoffchappell.com/studies/windows/km/ntoskrnl/api/mm/mi/mmpte/hardware.htm)
+give a frame number of 24 bits on Windows 2000 (addresses below 64 GB) and
+of 26 bits from XP on (below 256 GB), and on x64 28 bits before Vista
+(below 1 TB). Firmware for recent processors does
+place controllers higher: [a B760 board's](https://linux-hardware.org/?log=lspci_all&probe=ca937e17a7)
+USB controller is at `6001100000h`, above 384 GB, which 26 bits would turn into
+`2001100000h`. The library keeps no table of versions. Since 1.1.2:
+
+1. An address wider than the processor's own (CPUID leaf `80000008h`, bits
+   7:0; 36 bits where that leaf does not exist) is not mapped.
+2. After an address above 4 GB is mapped, and before anything is read or
+   written there, `MmGetPhysicalAddress` is asked where the first and the
+   last byte are. If either is elsewhere, the mapping is given back and the
+   answer is `MSGIRQ_STATUS_NO_MSI_CAP`.
+
+Readings of 2026-12-31 (QEMU, a throwaway probe driver) show both halves
+of this. `MmMapIoSpace` refused nothing on any of the three systems:
+
+| Kernel | Asked | The kernel's answer after the mapping |
+|---|---|---|
+| XP SP3, PAE | up to `3FFFFFFFFFh` | as asked |
+| | `4001100000h` | `0001100000h` |
+| | `6001100000h` | `2001100000h` |
+| XP x64 SP2, Server 2003 x64 SP1 | up to `FFFFFFFFFFh` | as asked |
+| | `10001100000h` | `0001100000h` |
+| | `16001100000h` | `6001100000h` |
+
+For two pages that cross the limit the first byte's answer was right and
+the last byte's was not, so both are asked for.
+
+The routine is looked up by name with the others (no image imports more
+than before) and asked only above 4 GB, so never on NT 3.1 to 4.0, whose
+kernels have no PAE; where it is not found, the address is refused. It takes
+any valid non-paged address, whatever the size of the page behind it, and
+the table is at most 32 KB. Both steps run after the local APIC was found,
+so on a processor with CPUID and CR4. The ACPI tables of an ISA claim are
+mapped under the same rule. On Vista and later Windows itself programs
+the function and nothing here is mapped.
 
 **Every access to the table is one aligned 32-bit access.** The PCI Local
 Bus Specification 3.0, section 6.8.2, asks software to use aligned full
@@ -191,8 +236,9 @@ function's decoding):
    Mask = 0 in one further write.
 3. Read back Message Control; Enable read back clear is the proof, and the
    read the flush, as for MSI.
-4. Then, only where Memory Space Enable is set **and the function is in
-   D0** (section 7), entry 0's Vector Control: mask = 1, as tidiness for
+4. Then, only where Memory Space Enable is set, **the function is in
+   D0** (section 7) and the table is still where it is mapped (section 6),
+   entry 0's Vector Control: mask = 1, as tidiness for
    the next owner; its outcome does not affect the result.
 
 ## 4. The command register
@@ -244,6 +290,30 @@ is disarmed like a failed arm at connect (a re-arm refused before any
 write, such as record 05's `BRAKED`, touches nothing); the connection stays
 whether or not that disable is confirmed, and the client retries or
 disconnects.
+
+**What may have changed meanwhile (1.1.2).** The connection keeps the
+function's vendor and device ID, the table's physical address and the places
+of both capabilities.
+
+| Found at a re-arm | Result |
+|---|---|
+| Another vendor and device ID, or none, or another capability at one of the two places | nothing is written; `MSGIRQ_STATUS_CONFIG_ACCESS` |
+| The MSI-X table at another address | mapped there, then the old mapping given back and the function armed; when it cannot be mapped, nothing is written and the old mapping stays: `MSGIRQ_STATUS_CONFIG_ACCESS` |
+| The other mechanism (MSI for an MSI-X connection, or the reverse) enabled | cleared first; not armed when it does not read back clear |
+| PIC mode: the local APIC software-disabled | enabled again in a `MSI4NT_PIC_ENABLE` build; otherwise as in the next row |
+| PIC mode: the local APIC no longer as [record 11](11-pic-mode.md), section 3, asks at a connect (a pending message of the vector's own aside) | not armed, the function disabled: `MSGIRQ_STATUS_HAL_UNSUPPORTED` |
+
+A disable (a disconnect, a failed arm, a refused re-arm) covers both
+mechanisms: the other one, left on by firmware, would keep the function's
+line interrupt silent and make the next connect `IN_USE`. It leaves the
+table alone when the table is no longer where it is mapped. It writes
+nothing to another device in the function's place: the disconnect ends when that device has neither
+MSI nor MSI-X enabled, since no message can then come from that place, and
+is `MSGIRQ_STATUS_CONFIG_ACCESS` otherwise. Two equal cards cannot be told
+apart.
+
+Tests: `TestResume` and `TestTableAt` in
+`test/host/test_core.c`; whole calls in `test/host/test_calls.c`.
 
 ## 7. The power state (owner, 2026-11-13)
 

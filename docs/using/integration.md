@@ -193,6 +193,13 @@ calls `MsgIrqIsaClaim` first with `MSGIRQ_ISA_FLAG_OVERRIDE`,
 or `ISA_LINE`. The upper IOAPIC pool is also selected through an
 explicit claim.
 
+On NT 3.1 to 4.0 Windows writes a resource-conflict error (event 24) with
+your driver's name to the System log when a claim asks for an IRQ that
+another driver holds. The library first looks up which IRQs are held and
+passes those over. The error can still appear when no other IRQ is left,
+when another driver takes one at that very moment, or when Windows' list
+does not show that an IRQ is held. It is harmless.
+
 The library releases its automatic claim when disconnect safely ends
 the connection or a failed connect leaves no live connection. Release
 an explicit claim with `MsgIrqIsaRelease` after its connection ends;
@@ -459,7 +466,8 @@ and a start before that has no mode 4. The table:
   `KeSetSystemAffinityThread`, `KeQueryActiveProcessors`, the thread
   routines (`PsCreateSystemThread`, `PsTerminateSystemThread`,
   `ObfReferenceObject`, `ObfDereferenceObject`, `ZwClose`, and on x86
-  `KeGetCurrentThread`), and on class 4
+  `KeGetCurrentThread`), `MmGetPhysicalAddress` (without an answer
+  only an MSI-X table above 4 GB is refused), and on class 4
   `KeGetCurrentProcessorNumber`; it never asks for
   `KeRevertToUserAffinityThread` (that name is `MSI4NT_CALLER_AFFINITY`'s).
   If the helper is not running, `Resolve`

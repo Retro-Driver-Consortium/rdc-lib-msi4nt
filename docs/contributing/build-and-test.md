@@ -136,7 +136,10 @@ The header and the samples' driver also build with Open Watcom 2.0 and
 MinGW-w64 (GCC 13, x86 and x64). `test/compilers/check-compilers.py`
 builds every configuration with each compiler, compares the binary layout
 and the routines with inline assembly, runs the host tests and checks the
-images. The build scripts and the releases use the kits in the table
+images. With MinGW-w64 it also compiles the header, the README's example,
+the guide's driver and the sample driver as C89 to C17 and as C++11 to
+C++23 (`-std=gnu89` to `-std=gnu++23`), with
+`-Wall -Wextra -Werror` (the examples also with `-Wno-unused-function`). The build scripts and the releases use the kits in the table
 below. The [README](../../README.md#compilers) lists what ran in guests.
 
 | Builds | Toolchain |
@@ -277,11 +280,19 @@ MSI).
   `MSI4NT_DATE` is older than the last commit that touched the header.
   It then uses Python 3.7 or later and Git with `git archive --mtime`
   support to verify the package, rebuild its ZIP from the local
-  `v1.1.1` tag and run the release verifier tests. By default, missing
+  `v1.1.2` tag and run the release verifier tests. By default, missing
   Python, Git, the checkout or the local tag produces a warning and
   the host tests continue. Passing a ZIP path requires release
   verification and checks that archive.
   [Release verification](../../releases/README.md)
+- **Whole calls**: `test\host\calls.cmd`, also run by
+  `test\build\run.cmd x86`, builds `test/host/test_calls.c` with the
+  Windows 2000 DDK, as the WDM build, as the classic one, and as that with
+  `MSI4NT_PIC_ENABLE`, and with WDK 7.1, where it is found, for x64. A
+  fifth build is the default WDM one, for what `MsgIrqInitialize` asks a WDM
+  layer for on each system. It runs `MsgIrqReArm` and `MsgIrqConnect` as a
+  driver has them, in a program, against a small stand-in for the kernel,
+  the processor, the local APIC and the function.
 - **Configurations**: `test\build\run.cmd [x86|amd64|all]` compiles
   and links the library alone as C and C++, including declarations-only
   builds and supported tuning options. Each image is held to its import

@@ -1,0 +1,62 @@
+; SPDX-License-Identifier: MPL-2.0
+; Copyright (c) 2026 Retro Driver Consortium. Original author: Yeo Kheng Meng.
+; msgdemo.inf - MSI4NT Monitor's driver for one USB 3 (xHCI) controller,
+; Windows 2000 and XP, and the amd64 build on XP x64
+; (docs/using/msi4nt-monitor.md). It matches the xHCI class code as a
+; compatible ID, the weakest match there is: Windows prefers any
+; driver written for the controller, and the user installs this one by
+; hand. While it is installed the controller's USB ports do not work.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Prov%
+DriverVer=11/23/2026,1.0.0.0
+
+[Manufacturer]
+%Prov%=Models,NTamd64
+
+[Models]
+%Desc%=Inst,PCI\CC_0C0330
+
+; Windows XP x64 reads only a decorated models section.
+[Models.NTamd64]
+%Desc%=Inst,PCI\CC_0C0330
+
+[DestinationDirs]
+DefaultDestDir=12
+
+[SourceDisksNames]
+1=%Disk%
+
+[SourceDisksFiles]
+msgdemo.sys=1
+
+[Inst]
+CopyFiles=Inst.Files
+AddReg=Inst.AddReg
+
+[Inst.Files]
+msgdemo.sys
+
+; PinPrivate 1 says the controller's IRQ is its own (no other device on
+; it): only then does msi4nt borrow it for MSI. MessageType 0: MSI, else
+; MSI-X; 1: MSI only; 2: MSI-X only.
+[Inst.AddReg]
+HKR,,PinPrivate,0x00010003,0
+HKR,,MessageType,0x00010003,0
+
+[Inst.Services]
+AddService=msgdemo,0x00000002,Svc
+
+[Svc]
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\msgdemo.sys
+
+[Strings]
+Prov="Retro Driver Consortium"
+Desc="MSI4NT Monitor demo (USB 3 xHCI controller)"
+Disk="MSI4NT Monitor disk"

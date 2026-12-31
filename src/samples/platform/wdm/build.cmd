@@ -89,8 +89,12 @@ link /dump /imports "%OUT%\%1.sys" > "%OUT%\%1.imports.txt" || (echo build.cmd: 
 call :check "%OUT%\%1.imports.txt" || (echo build.cmd: %1.sys imports what neither the library list nor the glue list names & exit /b 1)
 exit /b 0
 
-rem msginfod.sys, the driver of msginfo.exe (no hardware, no INF)
+rem msginfod.sys, the driver of msginfo.exe (no hardware, no INF). It is a
+rem service and no WDM driver, so it does not get the WDM mark of the others:
+rem XP does not stop a service whose image has it (error 1052), and the driver
+rem would stay loaded after a run.
 :infod
+set LFLAGS=%LFLAGS:/driver:wdm=/driver%
 cl %CFLAGS% /Fo"%OUT%\msginfod.obj" "%SRC%\msginfo\msginfod.c" || exit /b 1
 link %LFLAGS% /out:"%OUT%\msginfod.sys" /map:"%OUT%\msginfod.map" "%OUT%\msginfod.obj" %LIBS% || exit /b 1
 findstr /r /c:"msi4nt [0-9][0-9]* (c) 2026 Yeo Kheng Meng" "%OUT%\msginfod.sys" > nul || (echo build.cmd: msginfod.sys lacks the msi4nt signature & exit /b 1)

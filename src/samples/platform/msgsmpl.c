@@ -262,7 +262,7 @@ static ULONGLONG SmTsc(VOID)
 #pragma warning(default: 4035)
 #endif
 
-#define SM_TAG 'SgsM'
+#define SM_TAG 0x5367734DUL             /* 'SgsM': a number, since GCC warns of four characters */
 
 /* The device names. msgsmp2.sys, the same source built with
    MSGSMPL_SECOND for msgsoak's two drivers (design record 02, section 6),
@@ -1173,21 +1173,21 @@ static BOOLEAN SmTake(SM_EXT *x)
         return FALSE;                           /* not a register is read */
     own = MsgBeAck(&x->Be);
     SmHwLeave(x);
-    x->Entries++;
+    MSGIRQP_COUNT(x->Entries);
     if (!own) {
-        x->Empty++;                             /* a shared line: another device's */
+        MSGIRQP_COUNT(x->Empty);                /* a shared line: another device's */
         SM_TRACE("isr-empty", x->Token, x->Be.Last);
         return FALSE;
     }
-    x->Owned++;
+    MSGIRQP_COUNT(x->Owned);
     token = x->Token;
     if (token == 0) {
-        x->Late++;
+        MSGIRQP_COUNT(x->Late);
     } else if (token == x->Seen) {
-        x->Duplicates++;
+        MSGIRQP_COUNT(x->Duplicates);
     } else {
         if ((SmOn9x ? 0 : MSGIRQP_KE_CPU()) != x->RunProcessor)
-            x->Other++;                         /* its time is another processor's counter */
+            MSGIRQP_COUNT(x->Other);            /* its time is another processor's counter */
         x->SeenTsc = now;
         x->Seen = token;
     }
@@ -1516,6 +1516,7 @@ static VOID SmTrials(SM_EXT *x, const MSGSMPL_PING_IN *in, PMSGIRQ_MESSAGE_INFO 
     ULONG token, spin;
     BOOLEAN asked;
 
+    UNREFERENCED_PARAMETER(info);           /* but in the keep mode */
     o->MinTsc = 0xFFFFFFFFUL;
     for (token = 1; token <= in->Count; token++) {
         if (SmPause(x, 0) && !SmKeepAcross(x, in, info, o))
@@ -1713,8 +1714,14 @@ static VOID SmPing(SM_EXT *x, const MSGSMPL_PING_REQUEST *request, MSGSMPL_PING_
     o->BusMaster = o->IntxDisable = 2;
     x->Open = FALSE;
     x->RunProcessor = SM_NO_PROCESSOR;
-    x->Token = x->Seen = 0;
-    x->Entries = x->Owned = x->Empty = x->Duplicates = x->Late = x->Other = 0;
+    x->Seen = 0;
+    x->Token = 0;
+    x->Other = 0;
+    x->Late = 0;
+    x->Duplicates = 0;
+    x->Empty = 0;
+    x->Owned = 0;
+    x->Entries = 0;
 
     /* the device at rest and quiet while the connection is made */
     connect = SmRestForRun(x);
